@@ -1,0 +1,17 @@
+# build products
+*.aux
+*.idx
+*.ilg
+*.ind
+*.log
+*.out
+*.toc
+*.lof
+*.lot
+*.synctex.gz
+source/_test_*
+source/.wordcount
+preview/*.png
+code/_selftest_runlog.json
+
+# the built book is committed: output/Closing-the-Loop.pdf

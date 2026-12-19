@@ -1,0 +1,14 @@
+{
+  "seed_material": "Closing the Loop (working title; draw belongs to the title, not the seed string alone)",
+  "seed": 3546230861,
+  "pool_size": 14,
+  "drawn_index": 13,
+  "drawn_style": "isometric 3D",
+  "style_interpretation": "Isometric 3D: a flat-shaded axonometric plate on a 30-degree iso grid, no vanishing point, one palette and one accent. The subject is this title alone: a stair of identical square tiers rising from lower left to upper right, one tier per completed round, each tier carrying the same small evaluator block that stamps a pass or a fail; one tier is cut in the accent and carries the measuring rule, because only the round measured on unseen items may be called progress. No lettering is carried on the artwork; the publisher sets vector type in the clear field above the stair.",
+  "draw_order": [
+    "to be filled when the plate is composed"
+  ],
+  "standing_rule": "The cover picture of a title must be about that title. A plate, drawn or generated, may not reuse the geometry of an earlier title in the series: every cover in the series is a different picture of a different subject. The front and the back are two different pictures. The artwork carries no lettering of its own; front and back are both composed for this title's own argument.",
+  "redraws": [],
+  "shipped_artwork": null
+}
