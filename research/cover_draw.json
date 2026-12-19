@@ -4,11 +4,40 @@
   "pool_size": 14,
   "drawn_index": 13,
   "drawn_style": "isometric 3D",
-  "style_interpretation": "Isometric 3D: a flat-shaded axonometric plate on a 30-degree iso grid, no vanishing point, one palette and one accent. The subject is this title alone: a stair of identical square tiers rising from lower left to upper right, one tier per completed round, each tier carrying the same small evaluator block that stamps a pass or a fail; one tier is cut in the accent and carries the measuring rule, because only the round measured on unseen items may be called progress. No lettering is carried on the artwork; the publisher sets vector type in the clear field above the stair.",
+  "style_interpretation": "Isometric 3D: a flat-shaded axonometric plate on an iso grid, no vanishing point, one palette and one accent. The subject is this title alone: a stair of identical square tiers rising from lower left to upper right, one tier per completed round, each tier carrying the same small evaluator block that stamps a pass or a fail; the top tier is cut in the accent and carries the measuring rule, because only the round measured on unseen items may be called progress. No lettering is carried on the artwork; the publisher sets vector type in the clear field above the stair.",
   "draw_order": [
-    "to be filled when the plate is composed"
+    "draw the style from the pool of 14 for this title alone (index 13, isometric 3D)",
+    "compose the front plate: the stair of rounds, eight cobalt tiers rising to the measured top tier, a black evaluator cube and a graduated rule on that tier",
+    "compose the back plate: a different picture of the same subject — the archive wall, a grid of pigeonholes with one slot filled in cobalt and one holding the evaluator cube",
+    "generate both plates at print size (2:3, 4K), inspect them, crop to 1800x2700, keep the raw originals beside the crops",
+    "set all typography in LaTeX over the plates: title, subtitle, author and DOI on the front; the thesis line, blurb and credits on the back",
+    "build figures/cover_front.pdf and figures/cover_back.pdf, then join them to the interior at build time"
   ],
   "standing_rule": "The cover picture of a title must be about that title. A plate, drawn or generated, may not reuse the geometry of an earlier title in the series: every cover in the series is a different picture of a different subject. The front and the back are two different pictures. The artwork carries no lettering of its own; front and back are both composed for this title's own argument.",
   "redraws": [],
-  "shipped_artwork": null
+  "shipped_artwork": {
+    "style": "isometric 3D (pool index 13)",
+    "front": {
+      "file": "figures/cover_front_art.jpg",
+      "raw": "figures/cover_front_art_raw.jpg",
+      "size": "1800x2700",
+      "subject": "a stair of eight cobalt tiers rising from lower left to upper right, the top tier carrying a black evaluator cube and a graduated measuring rule"
+    },
+    "back": {
+      "file": "figures/cover_back_art.jpg",
+      "raw": "figures/cover_back_art_raw.jpg",
+      "size": "1800x2700",
+      "subject": "an archive wall of pigeonholes, one slot filled in cobalt, one holding the evaluator cube"
+    },
+    "typesetting": [
+      "source/cover_front.tex",
+      "source/cover_back.tex"
+    ],
+    "built": [
+      "figures/cover_front.pdf",
+      "figures/cover_back.pdf"
+    ],
+    "generated_by": "image connector (connector__matrix__generate_image), one prompt per plate, composed for this title alone",
+    "lettering": "none in the artwork; all type set in LaTeX over the plates"
+  }
 }

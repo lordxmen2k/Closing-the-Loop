@@ -27,3 +27,18 @@ Chronological record of the decisions behind the primer. Facts current as of 19 
   Outfit and Libertinus titles.
 - Code modules planned in `code/`: `harness.py`, `grpo.py`, `bootstrap.py`, `selfplay.py`, `evolve.py`, `revise.py`,
   `telemetry.py`; each stdlib-only with an offline `selftest`, each exercisable from the book.
+
+## 19 December 2026 — cover and interior replaced after the first build was rejected
+
+The first interior build had no cover, echoed the earlier titles' templates, and was too thin to be a
+primer. The design and the cover were remade for this title:
+
+- Cover drawn from the pool as recorded in `research/cover_draw.json` (index 13, isometric 3D). Two plates
+  generated for this title alone: the stair of rounds with the measured top tier (front), the archive wall
+  (back). Originals and crops are in `figures/`; the prompt record is `research/cover_prompt_front_back.json`;
+  all typography is set in LaTeX in `source/cover_front.tex` and `source/cover_back.tex`.
+- Interior moved to the cobalt manual: white ground, IBM Plex (Serif text, Sans Condensed display, Sans
+  labels, Mono code), cobalt numeral block chapter openers, full-cobalt part pages, black-bar code panels,
+  redrawn takeaway, run-it, pitfall and going-deeper boxes. Nothing of the earlier cream/Cochineal design
+  or the dark Outfit design remains.
+- The cream "field manual" direction recorded above is superseded and kept only as history.

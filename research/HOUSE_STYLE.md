@@ -38,21 +38,26 @@ British spelling throughout (behaviour, licence as a noun, optimise, centred, fa
   three `\idx{...}` index entries per chapter, each attached to a word that is actually printed; and at least one
   citation `[n]` to a row of `research/sources.tsv`.
 
-## Design direction for this title — "field manual on paper"
+## Design direction for this title — the cobalt manual
 
 This title must not look like the earlier books in the series (Outfit on a dark ground; Libertinus
 serif). Its own direction:
 
-- **Ground**: warm paper `#FBF6EA`, slightly darker panel `#F3EBD8`, ink text `#1C1B18`, dim ink `#5A554A`,
-  one accent vermilion `#C63D1F` and a quiet blue-grey `#2E5B6B` for links and rules.
-- **Type**: Cochineal (text, with italics), Eczar (display and chapter numbers — heavy, humanist, warm),
-  InconsolataN (code). Math is XCharter-Math. Nothing is set in Outfit or Libertinus.
-- **Code**: a panel with a 2 pt left rule in the accent, the file path in small caps above it, and a
-  one-line comment at the top saying what the block is for. Listings carry their path and line range.
-- **Pace**: a primer reads like a manual. Short sections, numbered steps, a 'run this' box where the code
-  is the subject. Chapter openers carry the number huge in Eczar and a hairline rule.
-- **Boxes**: `takeaway` (Key takeaways, accent rule), `runthis` (Run it, panel with code face commands),
-  `pitfall` (Where it goes wrong, blue-grey rule), `deeper` (Going deeper, sidenote-like).
+- **Ground**: white `#FFFFFF`, panel `#EEF2FB`, ink `#0E1014`, dim ink `#5B6169`, one accent cobalt
+  `#0D2BD6`, rules `#C8CEDA`, code panel `#F4F6FB`.
+- **Type**: IBM Plex Serif (text, with italics), IBM Plex Sans Condensed (display, chapter numbers,
+  part titles), IBM Plex Sans (labels, leads, boxes), IBM Plex Mono (code). Math is XCharter-Math.
+  Nothing is set in Outfit, Libertinus, Cochineal, Eczar or Inconsolata.
+- **Chapter openers**: the chapter number sits in a cobalt block, the title in Plex Sans Condensed
+  above a 2.2 pt cobalt rule, the lead in sans italic dim.
+- **Part pages**: full cobalt page, white condensed title, white rule, white sans lead.
+- **Code**: a black path bar (`code/harness.py  /  lines 1--25`) over a `#F4F6FB` verbatim panel,
+  closed by a black rule. Listings carry their path and line range.
+- **Boxes**: `takeaway` (white, black rule, black KEY TAKEAWAYS label), `runthis` (code panel, black RUN IT
+  label), `pitfall` (white, cobalt rule, cobalt WHERE IT GOES WRONG label), `deeper` (cobalt left rule,
+  GOING DEEPER).
+- **Cover**: generated isometric-3D plate composed for this title alone (front: the stair of rounds with
+  the measured top tier; back: the archive wall), typography set in LaTeX over it.
 
 ## LaTeX: what is available
 

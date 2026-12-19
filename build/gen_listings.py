@@ -54,7 +54,7 @@ def read_slice(row):
 
 
 def render(row, body):
-    head = ("\\begin{listingpanel}{\\code{code/%s}\\,\\textperiodcentered\\,lines %d--%d}"
+    head = ("\\begin{listingpanel}{code/%s  /  lines %d--%d}"
             % (row["path"], row["first"], row["last"]))
     return "\n".join([
         head,

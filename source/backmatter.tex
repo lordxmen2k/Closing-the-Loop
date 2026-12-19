@@ -20,9 +20,9 @@ selftest, against a local model and against a remote API without changing the
 module under test.
 
 \begin{verbatim}
-python3 code/harness.py selftest     # Part I
-python3 code/harness.py demo         # a matched two-arm comparison
-python3 -m unittest discover -s code/tests -p "test_*.py"
+python3 code/harness.py selftest      # Part I
+python3 code/harness.py demo          # two arms
+python3 -m unittest discover -s code/tests
 \end{verbatim}
 
 Where a loop needs a GPU or an API key, the readme names the module, and the

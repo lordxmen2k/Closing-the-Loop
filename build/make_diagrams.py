@@ -15,14 +15,14 @@ PRE = r"""\documentclass[border=5pt]{standalone}
 \usepackage{fontspec}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,calc}
-\definecolor{paper}{HTML}{FBF6EA}
-\definecolor{panel}{HTML}{F3EBD8}
-\definecolor{ink}{HTML}{1C1B18}
-\definecolor{inkdim}{HTML}{5A554A}
-\definecolor{accent}{HTML}{C63D1F}
-\definecolor{quiet}{HTML}{2E5B6B}
-\definecolor{rule}{HTML}{D8CDB8}
-\setmainfont{Eczar}[Path=../fonts/,Extension=.otf,UprightFont=Eczar-Medium,BoldFont=Eczar-SemiBold]
+\definecolor{paper}{HTML}{FFFFFF}
+\definecolor{panel}{HTML}{EEF2FB}
+\definecolor{ink}{HTML}{0E1014}
+\definecolor{inkdim}{HTML}{5B6169}
+\definecolor{accent}{HTML}{0D2BD6}
+\definecolor{quiet}{HTML}{0E1014}
+\definecolor{rule}{HTML}{C8CEDA}
+\setmainfont{IBM Plex Sans Condensed}[Path=../fonts/,Extension=.ttf,UprightFont=IBMPlexSansCondensed-SemiBold,BoldFont=IBMPlexSansCondensed-Bold]
 \begin{document}
 """
 

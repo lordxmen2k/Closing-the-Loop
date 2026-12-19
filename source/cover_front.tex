@@ -1,0 +1,53 @@
+% Cover front: the isometric plate, with vector typography over it.
+\documentclass[11pt]{article}
+\usepackage[paperwidth=6in,paperheight=9in,margin=0pt]{geometry}
+\usepackage{fontspec}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{eso-pic}
+\input{identity}
+\newcommand{\bookFullTitle}{\bookTitle: \bookSubtitle}
+\definecolor{paper}{HTML}{FFFFFF}
+\definecolor{ink}{HTML}{0E1014}
+\definecolor{inkdim}{HTML}{5B6169}
+\definecolor{cobalt}{HTML}{0D2BD6}
+\setmainfont{IBM Plex Serif}[Path=../fonts/, Extension=.ttf,
+  UprightFont=IBMPlexSerif-Regular, ItalicFont=IBMPlexSerif-Italic,
+  BoldFont=IBMPlexSerif-Bold, BoldItalicFont=IBMPlexSerif-BoldItalic]
+\setsansfont{IBM Plex Sans}[Path=../fonts/, Extension=.ttf,
+  UprightFont=IBMPlexSans-Regular, ItalicFont=IBMPlexSans-Italic,
+  BoldFont=IBMPlexSans-Bold]
+\setmonofont{IBM Plex Mono}[Path=../fonts/, Extension=.ttf,
+  UprightFont=IBMPlexMono-Regular, BoldFont=IBMPlexMono-Bold]
+\newfontfamily\displayfont{IBM Plex Sans Condensed}[Path=../fonts/, Extension=.ttf,
+  UprightFont=IBMPlexSansCondensed-SemiBold, BoldFont=IBMPlexSansCondensed-Bold]
+\pagestyle{empty}
+\begin{document}
+\AddToShipoutPictureBG*{\AtPageLowerLeft{%
+  \includegraphics[width=\paperwidth,height=\paperheight]{../figures/cover_front_art.jpg}}}
+\begin{tikzpicture}[remember picture,overlay]
+  % a small cobalt rule as the series mark
+  \fill[cobalt] ([xshift=0.55in,yshift=-0.62in]current page.north west)
+    rectangle ([xshift=1.05in,yshift=-0.655in]current page.north west);
+  % title
+  \node[anchor=north west, inner sep=0pt, text width=5.0in, align=left]
+    at ([xshift=0.55in,yshift=-0.86in]current page.north west) {%
+    \displayfont\fontsize{52}{54}\selectfont\color{ink}Closing\\ the Loop};
+  % subtitle
+  \node[anchor=north west, inner sep=0pt, text width=4.9in, align=left]
+    at ([xshift=0.56in,yshift=-2.72in]current page.north west) {%
+    \sffamily\fontsize{15}{19}\selectfont\color{cobalt}A Primer of\\ Iterative Self-Improvement};
+  % foot band
+  \fill[ink] (current page.south west) rectangle ([yshift=0.70in]current page.south east);
+  \node[anchor=west, inner sep=0pt]
+    at ([xshift=0.55in,yshift=0.34in]current page.south west) {%
+    \sffamily\bfseries\fontsize{11}{13}\selectfont\color{white}\bookAuthor};
+  \node[anchor=west, inner sep=0pt]
+    at ([xshift=0.55in,yshift=0.15in]current page.south west) {%
+    \sffamily\fontsize{8.2}{10}\selectfont\color{white}\bookImprint\ \ \textperiodcentered\ \ \bookEdition};
+  \node[anchor=east, inner sep=0pt]
+    at ([xshift=-0.55in,yshift=0.24in]current page.south east) {%
+    \sffamily\fontsize{8}{10}\selectfont\color{white}doi.org/\bookDOI};
+\end{tikzpicture}
+\end{document}

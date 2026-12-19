@@ -18,22 +18,22 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 FIGS = ROOT / "figures"
 FONTS = ROOT / "fonts"
 
-for f in ("Cochineal-Roman.otf", "Cochineal-Bold.otf", "Eczar-Medium.otf",
-          "InconsolataN-Regular.otf"):
+for f in ("IBMPlexSerif-Regular.ttf", "IBMPlexSerif-Bold.ttf",
+          "IBMPlexMono-Regular.ttf"):
     p = FONTS / f
     if p.exists():
         fm.fontManager.addfont(str(p))
 
-PAPER = "#FBF6EA"
-PANEL = "#F3EBD8"
-INK = "#1C1B18"
-INKDIM = "#5A554A"
-ACCENT = "#C63D1F"
-QUIET = "#2E5B6B"
-RULE = "#D8CDB8"
+PAPER = "#FFFFFF"
+PANEL = "#EEF2FB"
+INK = "#0E1014"
+INKDIM = "#5B6169"
+ACCENT = "#0D2BD6"
+QUIET = "#0E1014"
+RULE = "#C8CEDA"
 
 plt.rcParams.update({
-    "font.family": "Cochineal",
+    "font.family": "IBM Plex Serif",
     "font.size": 7.6,
     "text.color": INK,
     "axes.edgecolor": RULE,
