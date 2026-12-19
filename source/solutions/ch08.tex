@@ -1,0 +1,11 @@
+\solution{ex:08-1}{The mean is $2/8 = 0.25$; the population variance is $(2 \times 0.5625 + 6 \times 0.0625)/8 = 0.1875$, so the standard deviation is $0.4330$. A passing sample takes $(1-0.25)/0.4330 = 1.732$ and a failing sample takes $-0.25/0.4330 = -0.577$, and the eight advantages sum to zero.}
+
+\solution{ex:08-2}{For the ratio of 1.5 and the advantage $+2$, the terms are $3.0$ unclipped and $1.2 \times 2 = 2.4$ clipped, so the clipped term binds and the value is $2.4$. For the ratio of 0.5 and the advantage $-1$, the terms are $-0.5$ and $0.8 \times (-1) = -0.8$, so the clipped term binds and the value is $-0.8$. The clip is symmetric in the ratio and asymmetric in its effect on the sign of the advantage.}
+
+\solution{ex:08-3}{The KL penalty against the reference policy is missing, because the term is multiplied by $\beta = 0$ [32]. The library does not load the reference model at that default, so there is no $\pi_{\mathrm{ref}}$ in memory to penalise against.}
+
+\solution{ex:08-4}{All eight rewards are 1.0, the mean is 1.0 and the spread is zero, so \code{group_advantages} returns zeros; the clipped surrogate is then zero for every token and the prompt contributes no gradient. The fraction of such prompts falls as the solve rate moves away from one, so the prompt mix, or a task that is nearer the middle of the policy's range, is what changes it.}
+
+\solution{ex:08-5}{Dividing by the spread makes the advantage invariant to the scale and offset of the reward: a reward of 0 and 2 gives the same advantages as 0 and 1. What it breaks is comparability across group sizes, because the standard deviation of a smaller group is estimated from fewer numbers and the advantage of a given reward difference changes with $G$; the learning rate has to be set for the group size in use.}
+
+\solution{ex:08-6}{A completion that reaches 512 tokens before its answer is written is cut off, so the reward function finds no answer to match and returns 0.0. It appears as a failure in its group, which pushes the advantage of longer completions down and biases the group's signal against answers that need more than the cap; the cap is the place to look when a run's groups start to look flatter than the task explains [32].}

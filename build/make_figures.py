@@ -117,9 +117,35 @@ def fig_hardware_envelope():
     plt.close(fig)
 
 
+def fig_rsi_ceiling():
+    labels = ["GPT-6.2 Astra + Codex", "Claude Fable 5.2 + Claude Code",
+              "Claude Opus 5.5 + Claude Code", "GPT-6 Astra + Codex",
+              "Gemini 4 Carbon + Antigravity", "GPT-6.2 Sol + Codex"]
+    vals = [48.7, 47.2, 45.5, 45.2, 44.9, 43.3]
+    fig, ax = plt.subplots(figsize=(4.55, 1.9))
+    y = list(range(len(labels)))[::-1]
+    ax.barh(y, vals, color=ACCENT, height=0.5)
+    ax.axvline(60, color=INK, lw=1.0, ls=(0, (3, 2)))
+    ax.text(59, len(labels) - 0.35, "reference solution 60", ha="right",
+            fontsize=6.8, color=INK)
+    ax.set_yticks(y)
+    ax.set_yticklabels(labels, fontsize=6.8)
+    ax.set_xlim(0, 100)
+    ax.set_xlabel("RSI-Exam 1.0 score, 80 tasks (19 systems evaluated)")
+    for yy, v in zip(y, vals):
+        ax.text(v + 1.2, yy, "%.1f" % v, va="center", fontsize=6.6)
+    ax.text(0, -1.55, "no system reaches the reference level", fontsize=6.8,
+            color=INKDIM)
+    ax.set_ylim(-1.9, len(labels) - 0.1)
+    fig.tight_layout(pad=0.25)
+    fig.savefig(FIGS / "fig_rsi_ceiling.pdf")
+    plt.close(fig)
+
+
 DRAW = {"fig_meta_gains": fig_meta_gains,
         "fig_judge_decoupling": fig_judge_decoupling,
-        "fig_hardware_envelope": fig_hardware_envelope}
+        "fig_hardware_envelope": fig_hardware_envelope,
+        "fig_rsi_ceiling": fig_rsi_ceiling}
 
 
 def main(argv):

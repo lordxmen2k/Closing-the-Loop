@@ -1,0 +1,21 @@
+\begin{listingpanel}{code/grpo.py  /  lines 79--93}
+\begin{Verbatim}[numbers=left, firstnumber=79, numbersep=6pt,
+  xleftmargin=2.1em, fontsize=\fontsize{7.3}{9.0}\selectfont,
+  breaklines, breakanywhere, breaksymbolleft={}]
+def grpo_loss(old_logp: Sequence[float], new_logp: Sequence[float],
+              ref_logp: Sequence[float], advantages: Sequence[float],
+              clip: float = 0.2, beta: float = 0.0) -> dict:
+    """Mean of the negative clipped surrogate over tokens plus beta KL."""
+    if not old_logp:
+        raise ValueError("no tokens")
+    if not len(old_logp) == len(new_logp) == len(ref_logp) == len(advantages):
+        raise ValueError("all four sequences must be the same length")
+    scores = [clipped_surrogate(math.exp(n - o), a, clip)
+              for o, n, a in zip(old_logp, new_logp, advantages)]
+    kl = [kl_k3(n, r) for n, r in zip(new_logp, ref_logp)]
+    surrogate = sum(scores) / len(scores)
+    mean_kl = sum(kl) / len(kl)
+    return {"loss": -surrogate + beta * mean_kl,
+            "surrogate": surrogate, "kl": mean_kl}
+\end{Verbatim}
+\end{listingpanel}

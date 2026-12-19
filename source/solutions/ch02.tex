@@ -1,0 +1,9 @@
+\solution{ex:02-1}{$\mathrm{logit}(0.30)=\ln(0.30/0.70)=-0.847$; adding 0.35 gives $-0.497$, and $1/(1+\exp(0.497))\approx 0.378$. Two single-round shifts give $-0.847+0.36=-0.487$, or 0.381 --- the same to two places, which is why the pooled multi-round figure of $+0.35$ is read as about two rounds.}
+
+\solution{ex:02-2}{With $p=0.50$ and $n=100$, one arm has standard error $\sqrt{0.25/100}=0.05$, and the difference of two independent arms has $\sqrt{2}\times 0.05\approx 0.071$. The 95 per cent interval is about $\pm 1.96\times 0.071$, or $\pm 0.14$. To halve that interval the sample must be quadrupled: 400 items. Pairing the same items narrows it further and is cheaper.}
+
+\solution{ex:02-3}{Short answer: one round is inside the distribution, because every prediction interval in the record includes losses [2]. Long answer: the single-round pooled figure is $+0.18$, so a null first round is not evidence against the technique, and a failure to beat zero at matched budget on unseen items after two or three rounds is the point at which one could say something --- with its interval.}
+
+\solution{ex:02-4}{(1) What scored the candidates and whether it was the same instrument before and after; (2) the budget charged to each arm, since a loop that spends more samples can buy a difference; (3) the split, which is the dev set the loop selected on and cannot be the reading that decides the claim. Missing items one and three are selection and contamination; item two is the matched-budget confound. Each makes the reported 0.41 to 0.46 a measurement of the loop's own choice rather than of the model.}
+
+\solution{ex:02-5}{Arithmetic gives $+1.80$, but the record reports $+0.35$ for several rounds, increments that shrink on the series reporting three rounds, and no acceleration [2]. Propose two or three rounds, make the third a test of whether it still pays, and report each round against the same two arms at matched budget on the hidden split.}

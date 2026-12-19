@@ -1,0 +1,26 @@
+\begin{listingpanel}{code/selfplay.py  /  lines 103--122}
+\begin{Verbatim}[numbers=left, firstnumber=103, numbersep=6pt,
+  xleftmargin=2.1em, fontsize=\fontsize{7.3}{9.0}\selectfont,
+  breaklines, breakanywhere, breaksymbolleft={}]
+def novelty_filter(questions: Sequence[Question],
+                   seen: Sequence[Question | str],
+                   threshold: float = 0.8) -> tuple[list[Question], int]:
+    """Keep questions whose greatest token Jaccard to seen is below threshold.
+
+    Returns (kept, n_rejected).  seen is not modified, and a batch is
+    checked against seen only, so a caller filtering a batch against
+    itself passes each question in turn.  Spacing and case are ignored.
+    """
+    seen_tokens = [_question_tokens(s) for s in seen]
+    kept: list[Question] = []
+    rejected = 0
+    for question in questions:
+        tokens = _question_tokens(question)
+        closest = max((_jaccard(tokens, s) for s in seen_tokens), default=0.0)
+        if closest < threshold:
+            kept.append(question)
+        else:
+            rejected += 1
+    return kept, rejected
+\end{Verbatim}
+\end{listingpanel}

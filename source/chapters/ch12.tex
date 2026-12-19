@@ -1,0 +1,155 @@
+\chapter{Edits to the Weights Themselves}
+\label{ch:12}
+\chapterlead{In the last family of Part~II, a round does not produce data for a fixed trainer: the model writes the edit, the edit is applied by a fine-tune, and the reward comes from what the updated model can then do. This chapter sets out the mechanism, what it costs, and how to tell it apart from an ordinary training loop.}
+
+\section{An edit as the output of a round}
+
+Every family so far has a fixed action space. In a filter-and-finetune loop the action is which
+candidates enter the training set; in GRPO it is a gradient step on a policy; in self-play it is a
+question. SEAL\idx{SEAL} moves the update target inside the model's own output. Given an input
+from a task distribution, the model produces a self-edit\idx{self-edit}: a piece of finetuning
+data, a set of hyperparameters, or tool calls. That edit is applied by supervised fine-tuning to
+produce a persistent weight update, and a reinforcement-learning loop rewards the edit with the
+downstream performance of the model after it has been applied [14]. The reported experiments cover
+knowledge incorporation and few-shot generalisation [14].
+
+The consequence for the reader is a change in what a "round" costs. In the previous families a
+round's price was samples plus a fine-tune. Here every reward evaluation implies a fine-tune, because
+the reward is measured by running the updated model on the evaluation, and the update is the edit.
+That makes this family the most expensive per round of any in the book, which the report says
+directly: every reward evaluation implies a fine-tuning run [14]. It is also the family where the
+continual-learning literature bites hardest, since a persistent edit is a change that later rounds
+inherit.
+
+\section{What an edit contains, and what it costs}
+
+An edit is data plus a procedure. The data is the fine-tuning example, or the few-shot examples the
+model writes for itself; the procedure is the hyperparameter setting or the tool call that decides
+how the data is applied. \tabref{tab:12-edit} separates the three kinds of content the source names,
+what applies each one, and what can go wrong when it does. The last column is the one a practitioner
+should read first, because every failure in it is one a later chapter treats at length: forgetting,
+drift, and a reward that reflects the fine-tune rather than the capability.
+
+\begin{table}[H]
+\centering
+\caption{What a self-edit can contain, what applies it, and the failure each content type
+invites [14].}
+\label{tab:12-edit}
+\begingroup\small\hyphenpenalty=10000
+\begin{tabularx}{\textwidth}{@{}P{1.05in} P{0.90in} P{0.95in} P{1.05in}@{}}
+\toprule
+\textbf{Content} & \textbf{Applied by} & \textbf{Cost per round} & \textbf{Failure it invites} \\
+\midrule
+finetuning data & supervised fine-tune & one training run & the edit is fit to the test it was written for \\
+hyperparameters & the trainer's schedule & one training run & a setting tuned to one seed \\
+tool calls & an external tool & the tool's own cost & the tool encodes the answer \\
+\bottomrule
+\end{tabularx}
+\endgroup
+\end{table}
+
+\section{An edit is not a training loop}
+
+The difference between this family and an ordinary training loop is worth stating carefully, because
+the two are easily confused. In an ordinary loop the dataset is fixed and the trainer's schedule is
+chosen by the practitioner; the loop's degree of freedom is in the weights, and the data is an
+input. In a self-editing loop the dataset is one of the things being chosen, by the model, per input,
+and the reward is a function of what the fine-tune produces. The degree of freedom has moved one
+level up: the loop is choosing a training procedure, not only a parameter vector.
+
+That is why the evaluation design of this family has to be stricter than in the others. A
+persistent edit that is evaluated only on the task that produced it is evaluated on the very task
+the edit was written for, and the reward is then a measure of fit. The hidden split has to be a
+holdout the edits were not written against, and it has to be scored once per declared hypothesis,
+for the same reason as always. On top of that, because the edit persists, a reader needs to see
+what the edit did to the tasks it was not aimed at; that is the forgetting\idx{forgetting} question, and the only
+honest answer is a measurement on a second split before and after.
+
+\section{What the family needs, and what it still is}
+
+The repository states the hardware plainly: experiments run on two A100 or H100 GPUs, and an OpenAI
+API key is required [14]. The licence of the repository is not stated in the README or in the
+licence table the report compiled, which is the first entry in this chapter a practitioner has to
+read as a constraint rather than as a feature [14]. It is research code\idx{research code}: one configuration, one
+model size, and a paper behind it.
+
+That is not a criticism of the work; it is a description of where the family sits. The report makes
+the same point about the loop-specific implementations as a group: the general post-training stacks
+have licences, documentation and a release cadence, while the loop-specific ones are research code
+with a single configuration, a fixed model size, and occasionally no licence at all [33][21][22].
+The gap between a paper's loop and a reproducible run is filled, for most teams, by the general
+stacks that have absorbed the interfaces the research repositories assume.
+
+\section{Budgeting a round that trains the trainer}
+
+Because each reward evaluation implies a fine-tune, a self-editing run's budget is not its sample
+count alone. The harness budget record from Part~I is where that shows up: a ledger that charges
+samples, tokens, calls and accelerator seconds can express the difference, and a comparison at
+equal budget between a self-editing loop and a filter-and-finetune loop is a comparison that most
+reports of this family do not make. \listing{harness-budget} is the record in question, and its value
+here is that it refuses to treat "one round" as a unit of cost. One round of this family is one
+training run plus an evaluation; one round of the previous chapter's family is a sampling pass plus
+an evaluation.
+
+\listing{harness-budget}
+
+The practical recommendation that follows is modest. Before spending a training run to measure the
+effect of an edit, decide what the edit's reward will be measured against, and make that an
+instrument the edit cannot touch. If the answer is the same task the edit was written for, the round
+is a fit, not an improvement. This is the same requirement the previous chapter stated for a
+self-rewarding judge, applied to the weights themselves.
+
+There is a second discipline this family asks for, which is easier to state than to keep. Because
+the model proposes the edit and the reward measures the result, a run's history is a sequence of
+training runs, and the only comparable unit across them is the sealed score. Any report that quotes
+the reward curve of the inner loop --- the score that guided the edit --- is quoting the objective
+rather than the result. The reader's defence is the same in every family: ask for the hidden split,
+scored once, against two arms at matched budget.
+
+\section{Closing Part II}
+
+Part~II has run from the cheapest weight-updating loop to the most expensive, in the order a
+practitioner would try them. Filter-and-finetune is the oldest and the cheapest: sample, verify,
+deduplicate, fine-tune. Group-relative policy optimisation replaces the filter with a gradient
+estimated from a group of answers per prompt. A verifiable reward is the contract most of those
+runs depend on, and the contract is what fails first when the check is thin. Self-play removes the
+need for an existing question set, at the price of calibration and novelty filters. Preferences
+stand in where a binary check does not exist, and bring their judge with them. And a self-edit
+writes the update itself, which multiplies the cost per round and makes the holdout the only honest
+evaluation.
+
+Three things are shared by all five, and they are what Part~I equipped a reader to check. Each loop
+ends at the same harness: two arms, matched budget, a hidden split scored once. Each loop's
+improvement is bounded by the scorer it optimises, which is why the judge audit appears in three of
+these chapters. And each loop's gain is expected to be modest and to shrink [2], which is why the
+record is the thing to plan against. What is still research code at the time of writing is most of
+the loop-specific implementations, and the useful habit is to treat them as papers with a
+repository rather than as libraries: read the configuration, the model size and the licence before
+the result.
+
+\begin{takeaway}
+\begin{itemize}
+\item A self-edit is a fine-tuning example, a hyperparameter setting or a tool call that the model
+writes and a trainer applies; the reward is what the updated model can then do [14].
+\item Every reward evaluation implies a fine-tune, so this is the most expensive family per round.
+\item A persistent edit must be evaluated on a holdout it was not written against, and on a second
+split before and after, or the forgetting question is unanswered.
+\item The repository states two A100 or H100 GPUs and an OpenAI API key, and states no licence
+[14]; research code is a paper with a repository.
+\item Part~II ends where Part~I started: the same harness, the same matched budget, the same hidden
+split --- and a scorer the reader has been taught to audit.
+\end{itemize}
+\end{takeaway}
+
+\begin{exercises}
+\exercise{ex:12-1}{Give the difference between an ordinary training loop and a self-editing loop in
+terms of which quantity is the loop's degree of freedom.}
+\exercise{ex:12-2}{Why does one round of a self-editing loop cost more than one round of a
+filter-and-finetune loop, even at the same sample count?}
+\exercise{ex:12-3}{A self-editing run reports that its edit raised accuracy on the task it was
+written for. What two further measurements would you require?}
+\exercise{ex:12-4}{The repository states its hardware but not its licence. What does that mean for
+a team that wants to depend on it, and what is the practical alternative named in this chapter?}
+\exercise{ex:12-5}{Which part of Part~II does a reader repeat first if the loop they try gives no
+gain? Name the check that would tell them it is the scorer rather than the loop.}
+\end{exercises}

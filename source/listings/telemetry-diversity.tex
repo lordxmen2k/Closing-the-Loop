@@ -1,0 +1,33 @@
+\begin{listingpanel}{code/telemetry.py  /  lines 86--112}
+\begin{Verbatim}[numbers=left, firstnumber=86, numbersep=6pt,
+  xleftmargin=2.1em, fontsize=\fontsize{7.3}{9.0}\selectfont,
+  breaklines, breakanywhere, breaksymbolleft={}]
+def diversity(samples: Sequence[str], max_pairs: int = 4000) -> dict:
+    """Measure how varied a corpus is, capping the pairwise work.
+
+    Returns n, unique_ratio over normalised samples, the mean pairwise
+    Jaccard distance (all pairs when few enough, else a fixed seeded
+    sample of max_pairs pairs), and the entropy in bits of the token
+    distribution.
+    """
+    n = len(samples)
+    if n == 0:
+        return {"n": 0, "unique_ratio": 0.0,
+                "mean_jaccard_distance": 0.0, "entropy_bits": 0.0}
+    unique = len({normalise(s) for s in samples})
+    sets = _token_sets(samples)
+    distances = [1.0 - jaccard_similarity(sets[i], sets[j])
+                 for i, j in _pair_indices(n, max_pairs)]
+    mean_distance = sum(distances) / len(distances) if distances else 0.0
+    counts: dict[str, int] = {}
+    for sample in samples:
+        for token in tokens(sample):
+            counts[token] = counts.get(token, 0) + 1
+    total = sum(counts.values())
+    entropy = -sum((c / total) * math.log2(c / total)
+                   for c in counts.values()) if total else 0.0
+    return {"n": n, "unique_ratio": unique / n,
+            "mean_jaccard_distance": mean_distance,
+            "entropy_bits": entropy}
+\end{Verbatim}
+\end{listingpanel}

@@ -1,0 +1,25 @@
+\begin{listingpanel}{code/telemetry.py  /  lines 160--178}
+\begin{Verbatim}[numbers=left, firstnumber=160, numbersep=6pt,
+  xleftmargin=2.1em, fontsize=\fontsize{7.3}{9.0}\selectfont,
+  breaklines, breakanywhere, breaksymbolleft={}]
+    def charge(self, samples: int = 0, tokens_in: int = 0,
+               tokens_out: int = 0, calls: int = 0,
+               gpu_seconds: float = 0.0, *, cap: int | None = None,
+               what: str = "charge") -> None:
+        """Add a spend; with cap, refuse before changing anything."""
+        if cap is not None and self.samples + samples > cap:
+            raise BudgetError(
+                f"{what}: {self.samples + samples} samples exceeds cap {cap}")
+        self.samples += samples
+        self.tokens_in += tokens_in
+        self.tokens_out += tokens_out
+        self.calls += calls
+        self.gpu_seconds += gpu_seconds
+
+    def refuse_if_over(self, cap: int, what: str = "budget") -> None:
+        """Raise BudgetError when the ledger has spent past cap."""
+        if self.samples > cap:
+            raise BudgetError(
+                f"{what}: spent {self.samples} samples of {cap}")
+\end{Verbatim}
+\end{listingpanel}

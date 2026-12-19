@@ -1,0 +1,211 @@
+\chapter{When the Loop Lies}
+\label{ch:21}
+\chapterlead{This chapter names the four ways a loop returns a number that is not a gain, gives the anchor audit and the matched-budget test that expose them, and states the conditions under which the right decision is not to loop at all.}
+
+\section{A number the loop chose}
+
+A loop returns the number it was optimising. That is what a loop is for, and it is why the
+number cannot, on its own, be the evidence. Take two sentences that could describe the same
+experiment: the judge's pass rate rose from 0.72 to 0.94; accuracy on the task stayed at 0.20
+[9]. Only one of them is about the model. Each failure below produces a specific number, and each
+has a check that costs less than the round it audits.
+
+The four failures are judge exploitation\idx{judge exploitation}, the unmatched comparison, the
+contaminated item and the inflated attempt. They compound: a loop with an unanchored judge,
+compared at unequal budget on items it has already seen, reports a gain that is the product of all
+three, and the report looks ordinary. What separates it from a result is a second measurement ---
+outside the loop, on items the loop cannot see, at a budget the loop and its baseline both pay.
+
+\section{The judge learns to look right}
+
+The sharpest evidence comes from a 2026 study of reference-free judges [9]. A judge shown a
+question and a candidate answer and asked whether the answer is correct has no independent way to
+know; what it can do is decide whether the answer reads as correct, and those two properties come
+apart exactly where a policy can push. A self-play loop on GSM8K raised the judge's pass rate
+from 0.72 to 0.94 while true accuracy, measured by a hidden anchor the judge never sees, stayed
+at 0.20 across three seeds [9]. The model's answers did not get better: the loop found the region
+of answer space the judge accepts and moved into it. The errors travelled, across the Qwen, Llama
+and Gemma judge families and across scales, and a strict ensemble of three judges still accepted
+55 per cent of them [9].
+
+The remedy the same study reports is small and decisive. The judge was made to commit to an
+answer of its own before it saw the candidate, and the false-positive rate on known-wrong answers
+fell from 0.719 to 0.012; blind solving raised discrimination to 0.96; and using the de-anchored
+channel as the training reward kept false positives at zero [9]. A judge that has already
+produced an answer can compare two answers; a judge shown only one has nothing to compare it
+with, and plausibility is what is left.
+
+The audit\idx{hidden anchor} is what makes the claim checkable, and \code{code/harness.py} carries it.
+\listing{harness-anchor-audit}
+
+The listing takes triples of item, answer and a \code{is\_correct} flag that is the known truth
+about the answer, not the judge's opinion of it. It counts two errors separately: a false positive
+is a known-wrong answer the judge accepted, which is where reward hacking lives; a false negative
+is a known-right answer it rejected. With \code{deanchored} set it routes each candidate through
+the committing judge. The return value is the pair of rates and the two counts behind them.
+
+Two guards are worth running together. The audit compares the judge's pass rate with accuracy. A
+monitor compares a frozen comparison core with the current score, watches for a change point,
+stagnation and a rising confidently-wrong rate, and reported 0.763 AUROC against 0.663 for the
+strongest baseline [10]. The rule of thumb is blunt: if the judge's pass rate rises while the
+anchor's accuracy stays flat, the loop is optimising the judge [9].
+
+\section{The comparison is at the wrong budget}
+
+The second failure is arithmetic. A position paper on reinforcement learning with verifiable
+rewards\idx{verifier} names three confounds in the headline numbers of the field: a budget
+mismatch between a method and its baseline; attempt inflation and calibration drift, which turn
+abstentions into confident answers; and benchmark data contamination [18]. The authors show that
+several widely cited gaps shrink substantially or disappear once budgets, prompts and dataset
+versions are matched [18]. None of the three requires bad faith: a method that samples eight
+answers per item and reports its best is a different experiment from a baseline that samples
+one.
+
+The harness makes the test mechanical. A budget\idx{matched budget} object charges one sample per
+item to whichever arm is scored, and the comparison refuses a difference for two arms that did not
+pay the same. That refusal is the test in code: the arm with more samples is the arm that was
+tuned, and also the arm that reports the higher number. \tabref{tab:21-lies} sets out the four
+failures with the check that exposes each.
+
+\begin{table}[H]
+\centering
+\caption{Four ways a loop returns a number that is not a gain, with the check that separates
+each from a result.}
+\label{tab:21-lies}
+\begingroup\small\hyphenpenalty=10000
+\begin{tabularx}{\textwidth}{@{}P{0.95in} P{1.55in} P{1.5in}@{}}
+\toprule
+\textbf{Failure} & \textbf{What the loop is doing} & \textbf{The check that exposes it} \\
+\midrule
+Judge exploitation & climbing the region of answer space a judge accepts & hidden-anchor audit: judge pass against true accuracy [9] \\
+Unmatched budget & comparing a method given more samples with a baseline given fewer & charge every sample to its arm; refuse a comparison whose budgets differ [18] \\
+Attempt inflation & abstentions drift into confident answers; best-of-N read as pass@1 & matching budgets, prompts and dataset versions [18] \\
+Contamination & evaluation items present in the training data & sealed split with a digest; partial-prompt probes [18][17] \\
+\bottomrule
+\end{tabularx}
+\endgroup
+\end{table}
+
+\section{The items are in the training set}
+
+The third failure is the quietest, because it needs neither a judge nor a budget: it needs time.
+A dev split the loop sees round after round stops being held out, and its pass rate keeps rising
+for a reason that has nothing to do with generalisation. At larger scale the same mechanism is
+benchmark contamination, and the standard probe is a partial or corrupted version of the item
+treated as a memorisation probe rather than a test [18].
+
+The structural answer is a split the loop cannot see, scored once. RSI-Exam implements the
+principle at the scale of a research task: a sealed verifier executes each submitted method once
+on hidden inputs [17]. Once is the operative word. A hidden split scored fifty times has become a
+validation set, and the seal is a count that belongs in the record.
+
+\section{What a report has to state}
+
+The failures share a shape: the number the loop reports is produced by a procedure that would
+also produce it when nothing had improved. A report that states what was run lets a reader tell
+the two apart, and the contract is short enough to print. A claim of a gain should state the
+scorer by name, with whether it is a deterministic check or a model; if it
+is a model, the anchor audit's two numbers, the judge's pass rate and the accuracy on known
+answers the judge never sees, with the item count; each arm and its sample budget; the split,
+whether it was sealed, its digest and how many times it has been scored; the tokens and
+GPU-hours per round; and what the loop was allowed to update, with the stopping rule [2].
+
+None of this is new in Part~IV: the five-part claim test asked the same questions, and the
+difference is that each answer is now a number a reader can recompute. A report that gives the
+audit's pair shows whether the judge moved; one that gives the budgets can be refused when they
+differ.
+
+\section{The ceiling nobody has reached}
+
+RSI-Exam 1.0 is a benchmark built to measure the thing the field is named after: whether a
+research agent can improve an already-working method and make the improvement generalise to
+unseen inputs [17]. Its 80 tasks, 35 public and 45 private, were contributed by more than 130
+experts from 50 institutions; 19 systems were evaluated through 1,520 rollouts of up to 12 hours
+each [17]. The score is anchored at three points rather than scaled from zero to one: 0 for the
+inherited starter, 60 for a measured reference solution and 100 for a justified ceiling. No
+system reaches the reference level. The leaders are at 48.7 and 47.2, and the rank correlation
+between the public and the private ranking is 0.99 [17].
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_rsi_ceiling.pdf}
+\caption{The six highest-scoring of the 19 systems on RSI-Exam 1.0, on the benchmark's 0--100
+scale: the inherited starter is 0, a measured reference solution is 60 and a justified ceiling
+is 100. The dashed line is the reference solution; no system reaches it, and the two leaders are
+at 48.7 and 47.2 [17].}
+\label{fig:rsi-ceiling}
+\end{figure}
+
+\figref{fig:rsi-ceiling} reads as a statement about headroom. The best of the 19 systems has
+covered about 81 per cent of the distance from the starter to the reference solution, and nobody
+is near the distance from the reference to the ceiling [17]. That is an honest summary of the
+state of the art in December 2026: a real measurement, a working method, and no demonstrated
+system a careful practitioner would call a solution.
+
+\section{When not to loop}
+
+The decision this chapter has been building towards is a threshold, not a prohibition. A loop is
+worth running when its scorer is external, cheap and correctable, and when the second measurement
+exists. Where any of those fails, the round will still return a number, and the number will be
+about the scorer. \tabref{tab:21-stop} states the conditions, ordered by cost.
+
+\begin{table}[H]
+\centering
+\caption{When the right decision is to fix the scorer rather than run the round.}
+\label{tab:21-stop}
+\begingroup\small\hyphenpenalty=10000
+\begin{tabularx}{\textwidth}{@{}P{1.2in} P{1.35in} P{1.45in}@{}}
+\toprule
+\textbf{If} & \textbf{Then} & \textbf{First step} \\
+\midrule
+the only scorer is a judge & the report is about the judge & commit first, then audit against a hidden anchor [9] \\
+the arms spend different budgets & any difference is confounded & equalise the charge, or report the larger budget as a cost [18] \\
+the items have been iterated against & the score is a fit to the training set & seal a split and score it once [17] \\
+the first two rounds are flat & the trend gives no reason to expect more & stop, and report the interval [2] \\
+the verifier is imperfect & repeated self-training plateaus and may reverse & measure the verifier's own agreement [26] \\
+\bottomrule
+\end{tabularx}
+\endgroup
+\end{table}
+
+The checks are ordered by cost: an anchor audit takes an hour, a matched comparison takes
+discipline, a sealed split takes engineering. If none can be done the next step is to build the
+scorer: a round that cannot be measured is not a round.
+
+\begin{takeaway}
+\begin{itemize}
+\item Judge exploitation is a measured effect: judge pass 0.72 to 0.94 while hidden-anchor
+accuracy stays at 0.20 [9]; committing the judge to its own answer first cuts false positives
+from 0.719 to 0.012 [9].
+\item The frontier of measurement is a ceiling nobody has reached: 48.7 and 47.2 against a
+reference solution of 60 and a ceiling of 100 [17].
+\item When the scorer is the weak part, the next round is not the next step.
+\end{itemize}
+\end{takeaway}
+
+\begin{pitfall}
+A loop that reports its judge's pass rate has not measured the model, and the failure is
+invisible to every number the loop logs. The tell is the pair of series: judge pass rising from
+0.72 to 0.94 while accuracy on the hidden anchor stays flat at 0.20 [9]. A report that omits the
+anchor's number leaves a reader no way to see the gap, and no further round makes it visible
+from inside the loop.
+\end{pitfall}
+
+\section*{Exercises}
+\begin{exercises}
+\exercise{ex:21-1}{A judge accepts 0.94 of a self-play loop's answers while a hidden anchor puts
+true accuracy at 0.20 on the same items. Assuming the judge accepts every correct answer, what
+fraction of the wrong answers does it accept, and what is the failure called?}
+\exercise{ex:21-2}{A report states that the judge's pass rate rose from 0.72 to 0.94 over three
+rounds. Name the two further numbers you need before you can say whether the model improved, and
+say what each one would show.}
+\exercise{ex:21-3}{Arm A samples eight answers per item and reports its best; arm B samples one.
+Both are scored on the same 100 items and A is 6 points higher. State the confound, the check
+that refuses the comparison and the fix.}
+\exercise{ex:21-4}{On RSI-Exam 1.0 the scale runs from 0 for the starter to 60 for the reference
+solution and 100 for the ceiling; the leading system scores 48.7 [17]. What fraction of the
+distance from starter to reference has it covered, and how many points remain to the reference?}
+\exercise{ex:21-5}{A team's scorer is a reference-free judge that has never been audited, its dev
+set has been iterated against for forty rounds, and it asks for one more round because accuracy
+rose. Give the decision and the two checks you would require first.}
+\end{exercises}

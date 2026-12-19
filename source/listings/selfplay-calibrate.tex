@@ -1,0 +1,24 @@
+\begin{listingpanel}{code/selfplay.py  /  lines 69--86}
+\begin{Verbatim}[numbers=left, firstnumber=69, numbersep=6pt,
+  xleftmargin=2.1em, fontsize=\fontsize{7.3}{9.0}\selectfont,
+  breaklines, breakanywhere, breaksymbolleft={}]
+def calibrate(rates: dict[int, float], target: float = 0.5,
+              band: float = 0.2) -> tuple[int, float, str]:
+    """Choose the difficulty whose solve rate is nearest the target.
+
+    Returns (difficulty, rate, status), where status is "kept" inside
+    target +/- band, "too easy" above it and "too hard" below it.
+    """
+    if not rates:
+        raise ValueError("no solve rates to calibrate against")
+    difficulty, rate = min(rates.items(),
+                           key=lambda kv: (abs(kv[1] - target), kv[0]))
+    if rate > target + band:
+        status = "too easy"
+    elif rate < target - band:
+        status = "too hard"
+    else:
+        status = "kept"
+    return difficulty, rate, status
+\end{Verbatim}
+\end{listingpanel}

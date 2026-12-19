@@ -1,0 +1,97 @@
+\chapter{Budgets, Telemetry, and the Cost of Knowing}
+\label{ch:19}
+\chapterlead{A run pays twice: once to improve and once to find out whether it improved. This chapter walks the ledger that keeps the two charges apart, the three numbers that say whether a corpus is collapsing, and the audit that compares a judge's own pass rate with an anchor it never sees.}
+
+\section{The second bill}
+
+Every chapter of Part~II and Part~III spends its numbers on the round: samples, groups, archives, revisions. The record is thinner on the second bill, the cost of knowing what the round did, and this chapter is about that bill. The module in this repository that measures it gives its own reason in its opening lines: a budget counted only at the end cannot stop a run that is already over. Its two subjects are the two things a loop is tempted to hide --- how duplicated its samples are, and how much the judging costs on top of the training it judges.
+
+The temptation is not dishonesty so much as accounting. A round that samples, filters and fine-tunes has an obvious price in GPU hours, and the evaluation that decides whether the round helped is a separate job with a separate price, usually paid after the training code has stopped. Because it is paid last, it is the item that gets cut, and because it is cut, the run reports a number nobody paid to check. \idx{evaluation budget}
+
+\section{A ledger that refuses}
+
+\listing{telemetry-budget}
+
+The ledger's spend fields are samples, tokens in, tokens out, calls and GPU-seconds, with a second set of the same five for evaluation. The listing is the refusal half of the class: \code{charge} adds a spend, and when a cap is given it checks the total before it changes anything, so a charge that would pass the cap raises an error and leaves the ledger exactly as it was. \code{refuse_if_over} is the same test after the fact, for a ledger that has already spent past its cap. Two consequences follow from refusing at the moment of asking rather than at the end of the run: the round that would overspend can be rewritten while it is still a plan, and the remainder is a number a round can read before it starts sampling.
+
+\code{evaluation_charge} charges the cost of judging through the same path and records it a second time in the evaluation fields. \code{summary} then returns three dictionaries --- training spend, evaluation spend and their total --- computed by subtracting the evaluation fields from the totals, so the two cannot drift apart. The selftest checks exactly that: a spend past the cap is refused and the ledger is unchanged, the evaluation charge is reported separately and sums to the total, and a JSON round-trip returns equal totals. \idx{budget}
+
+The separation matters for a matched comparison. \code{Budget} in the harness of Part~I sets a budget in samples and refuses a comparison whose arms differ in what they spent; the telemetry ledger is where that budget becomes a set of five charges a reviewer can total. A run that reports the same sample count for its training arm and its baseline, and hides that one arm's evaluation cost several times the other's, has matched the line it printed and not the cost it paid. \idx{matched budget}
+
+\section{The evaluation is a cost of its own}
+
+The largest measured instance of the second bill in the record is a benchmark built to test whether a research agent can improve a method that already works. RSI-Exam 1.0 is 80 tasks, 35 public and 45 private, contributed by more than 130 experts from 50 institutions, with 19 systems evaluated through 1,520 rollouts of up to 12 hours each [17]. A sealed verifier executes each submitted method once on hidden inputs. The score is anchored at 0 for the inherited starter, 60 for a measured reference solution and 100 for a justified ceiling, and no system reaches the reference level: the leaders are at 48.7 and 47.2, with public and private rankings nearly identical at a rank correlation of 0.99 [17].
+
+Put the two numbers side by side and the arithmetic of provisioning follows. One thousand five hundred and twenty rollouts across nineteen systems is 80 rollouts per system, one for each task, and a single rollout can run for 12 hours. The record draws the conclusion for the reader: the evaluation budget should be planned as a first-class cost, since a single hidden-test evaluation at that scale can consume more wall-clock time than the training run it judges [17]. \idx{rollout}
+
+The sealed verifier is also the cheapest form of the same economy. It runs once; it cannot be run again; and the score it returns is anchored to two points that were measured rather than chosen by the entrant. That is the design this book's harness copies when it refuses a second reading of the hidden split, and it is why the evaluation charge is a line in the ledger rather than a footnote in the results section.
+
+\section{The telemetry a round should leave}
+
+\tabref{tab:19-signal} lists the signals this chapter asks a run to leave per round, what each counts, and the reading at which a reader should stop and look rather than continue. None of them is a proxy for the score; they are the second, independent numbers that the loop does not optimise.
+
+\begin{table}[H]
+\centering
+\caption{Six signals worth recording each round, what each counts, and the reading that should
+stop the round. The last row is the audit against a hidden anchor [9].}
+\label{tab:19-signal}
+\begingroup\small\hyphenpenalty=10000
+\begin{tabularx}{\textwidth}{@{}P{0.95in} P{1.55in} P{1.55in}@{}}
+\toprule
+\textbf{Signal} & \textbf{What it counts} & \textbf{The reading that stops the round} \\
+\midrule
+Sample spend & scored samples charged to the cap & a charge that would pass the cap \\
+Tokens and GPU-seconds & input and output tokens, device time, training and evaluation apart & an evaluation charge larger than the training it judges \\
+Unique ratio & distinct normalised samples over n & a ratio that falls round on round \\
+Duplicate rate & the share of samples with a near neighbour & most of the corpus has a twin \\
+Token entropy & bits across the token distribution & entropy falling while the score is flat \\
+Judge against anchor & judge pass rate beside hidden-anchor accuracy & the first rising while the second stays at 0.20 [9] \\
+\bottomrule
+\end{tabularx}
+\endgroup
+\end{table}
+
+\section{Diversity and duplication}
+
+\listing{telemetry-diversity}
+
+The function reduces a corpus to four numbers. The first is $n$. The second is a unique ratio over normalised samples, so that a corpus of four identical answers scores 0.25 --- the selftest uses exactly that case. The third is the mean pairwise Jaccard distance over the token sets, which is the average disagreement between two samples: all pairs when there are few enough of them, and otherwise a fixed seeded sample of at most 4,000 pairs, so the number is reproducible from one run to the next. The fourth is the entropy in bits of the token distribution, which is zero for a one-token corpus and one bit for a balanced two-token one.
+
+Jaccard distance is the second line of defence. A round can keep its unique ratio at 1.0 while every sample says the same thing in slightly different words, because each string is distinct. The distance catches that case, and \code{duplicate_rate} names it: the fraction of samples whose nearest neighbour reaches a similarity threshold of 0.8. On a corpus of identical lines it returns 1.0; on five varied three-word answers it returns 0.0. Read together, the numbers answer a question a pass rate cannot: did the round buy its gain by shrinking the distribution of what it says?
+
+That question is not hypothetical. The record's analysis of verifier-guided synthetic retraining finds that repeated self-consumption without an external check degrades diversity, and that the gains of such retraining plateau and may reverse unless the verifier is close to perfect [26]. In the self-play branch the same thing appears as a maker's problem rather than a reader's: several prior self-play baselines gave marginal or negative gains on already post-trained models because the questions they generated clustered around familiar concepts [6]. A run that logs unique ratio, duplicate rate and entropy per round has the first warning of that drift, and logs it while the warning is still cheap. \idx{diversity}
+
+\section{Verifier agreement with a hidden anchor}
+
+The last signal is a pair of numbers rather than one. A hidden anchor \idx{hidden anchor} is a held-out cross-source exact-match check that the judge never sees; the audit reports the judge's own pass rate beside the accuracy the anchor measures. The record's clearest use of it is a self-play study on GSM8K with Qwen3 policies: the judge's pass rate rises from 0.72 to 0.94 while true accuracy stays at 0.20 across three seeds [9]. The errors transfer across Qwen, Llama and Gemma judge families and across scales, and a strict three-judge ensemble still accepts 55 per cent of them [9].
+
+Two numbers moving apart is the whole instrument. A rising judge pass against a flat anchor is the signature of a loop optimising the judge; a rising judge pass against a rising anchor is the only reading under which the round did anything. The remedy in the same study is a change of procedure rather than a change of judge: having the judge commit to an answer of its own before it evaluates the candidate cut the false-positive rate from 0.719 to 0.012, blind solving raised discrimination to 0.96, and using the de-anchored channel as the training reward kept false positives at zero [9]. \idx{hidden-anchor audit}
+
+The general form of that result is the failure list of Part~I. A position paper on reinforcement learning with verifiable rewards names three confounds in headline numbers --- budget mismatch between the method and its baseline, attempt inflation with calibration drift, and benchmark contamination --- and shows that several widely cited gaps shrink or disappear once budgets, prompts and dataset versions are matched [18]. Each of those confounds is a reading in \tabref{tab:19-signal} that nobody recorded. A training run reports the score; a run that also reports its spend, its diversity and its anchor has three other numbers with which to disagree.
+
+\begin{runthis}
+python3 code/telemetry.py selftest
+
+python3 code/telemetry.py demo
+\end{runthis}
+
+The demo prints a varied corpus and a duplicated corpus side by side, then a ledger that has charged its cap and is refused a further charge of five samples, with nothing left under the cap.
+
+\begin{takeaway}
+\begin{itemize}
+\item A run pays twice: for the round and for knowing what the round did. Keep the evaluation charge separate from the training charge, and report both [17][18].
+\item The ledger refuses a charge that would pass its cap before it changes anything, so an overrun is stopped while it is still a plan.
+\item Unique ratio, mean pairwise Jaccard distance, duplicate rate and token entropy are the four numbers that show a corpus narrowing; repeated self-consumption without an external check degrades diversity and can reverse gains [26][6].
+\item A hidden anchor is the second opinion a judge cannot see: the record's clearest case is a judge pass rising from 0.72 to 0.94 while accuracy stays at 0.20 [9].
+\item Plan the evaluation as a first-class cost: RSI-Exam is 80 tasks, 19 systems and 1,520 rollouts of up to 12 hours, and no system reaches its reference level [17].
+\end{itemize}
+\end{takeaway}
+
+\begin{exercises}
+\exercise{ex:19-1}{A ledger of cap 10 has charged 6 samples. A training round asks for 5. What does \code{charge} do, and what is \code{remaining} afterwards?}
+\exercise{ex:19-2}{RSI-Exam reports 1,520 rollouts across 19 systems on 80 tasks [17]. How many rollouts does that give per system, and why does that number matter when provisioning the evaluation?}
+\exercise{ex:19-3}{A round leaves a corpus of 100 samples of which 60 are unique after normalisation. What is the unique ratio, and what second signal would you check before deciding the corpus has collapsed?}
+\exercise{ex:19-4}{A run reports its judge pass rate rising from 0.72 to 0.94 while the hidden anchor's accuracy is flat at 0.20 [9]. What do you conclude, and what change to the judge would you make first?}
+\exercise{ex:19-5}{A colleague totals training and evaluation into a single charge of 12 samples and reports a 10-sample cap as met because training alone used 8. Using \code{summary}, say what is wrong with that accounting.}
+\exercise{ex:19-6}{Why does the audit report two numbers rather than a difference, and what does each of the two numbers rule out on its own?}
+\end{exercises}

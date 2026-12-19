@@ -1,0 +1,11 @@
+\solution{ex:06-1}{Because a rule written after the round is a description of what happened, not a condition the loop could have stopped on. A stopping rule has to name two numbers in advance --- the judge's pass rate rising while the anchor stays flat is the standard example [9] --- and the record's prediction intervals include losses [2], so a flat or falling round is not a reason to stop reading the rule backwards.}
+
+\solution{ex:06-2}{It cannot fill the scorer-audit cell (no anchor false-positive rate is reported), the stopping-rule cell (no stop condition is stated), or the cost fields (\code{tokens} and \code{gpu_seconds}). The sealed split and the matched budget are asserted, but a report at one round cannot show the rule that would have stopped round two.}
+
+\solution{ex:06-3}{\code{samples} and \code{split_digest} reconstruct the comparison; \code{dev_pass} and \code{hidden} reconstruct what scored it and the claim; \code{note} carries what stopped it; \code{round} orders the generated and updated steps; \code{tokens} and \code{gpu_seconds} give the cost. The log records outcomes as booleans, so it cannot say why an item failed, and it does not record the anchor audit.}
+
+\solution{ex:06-4}{Do not plan four. The record's figures are 0.18 for a single round and 0.35 for several (95 per cent CI 0.24 to 0.45), the increments shrink across the series that report three rounds, and the mean trajectory shows no acceleration [2]; the multi-round figure is the total to quote, not four times 0.18. Plan the next round as a test of whether the increment is still above the interval.}
+
+\solution{ex:06-5}{The matched-arms gate closes: sixteen samples per item against four means the comparison is refused, and the confound it implements is budget mismatch [18]. In the code it is \code{compare_matched}, which raises when the \code{samples} fields differ.}
+
+\solution{ex:06-6}{The rule is a stop: a difference whose interval includes zero is not distinguishable from noise. The report should give the point estimate, the interval, the matched budget and the split digest, and say that the round showed no gain beyond its interval; the run log records the condition that stopped it.}

@@ -30,8 +30,9 @@ keep a run honest (Part IV).
 - Numbers come from `research/sources.tsv` only, cited `[n]`.
 - Code is quoted by the build from `code/` as a slice with its path and line range; a writer names the
   listing key from the brief, never retypes code.
-- Each chapter: lead paragraph, at least one listing, at least one takeaway box, a closing takeaway or
-  pitfall box, four to six exercises, three or more index entries, at least one citation.
+- Each chapter: lead paragraph, at least one listing, at least one numbered table, at least one takeaway
+  box, a closing takeaway or pitfall box, four to six exercises, three or more index entries, at least one
+  citation. A chapter with all of these runs to six to ten pages.
 - The book names no production detail (no tool names for how the book was built, no model names for its
   production) and no 'Mavis'/'MiniMax' anywhere.
 - No runs of our own are reported as evidence.

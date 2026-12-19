@@ -1,0 +1,90 @@
+\chapter{Synthetic Data, Provenance, Licences}
+\label{ch:20}
+\chapterlead{Every round of every loop in this book consumes data its own model wrote. This chapter names where that data comes from, what a record of its provenance must contain, why the verifier decides whether the corpus is signal or drift, and how to read the licence the report records for each repository the book names.}
+
+\section{Where the data comes from}
+
+The reference survey's first stage is data acquisition, and it asks where new attempts come from: self-sampling from the policy, a question-generating role inside the same model, a set of seed problems, a corpus of documents, or mutations of an existing program [1]. When the data is synthetic, those five are the whole list, and each has an example in the record.
+
+Self-sampling is the oldest form. STaR generates rationales for a large set of questions, keeps those that led to correct answers, and fine-tunes on them [11]; ReST-EM restates the same loop as expectation-maximisation on a binary reward [12]. A question-generating role is the zero-data branch. SPELL puts a questioner, a responder and a verifier inside one model, the questioner writing questions from raw documents together with reference answers [5]. OpenSIR has a single model alternate teacher and student roles starting from one seed problem, with a diversity reward that pushes the generated problems toward unfamiliar concepts [6]. R-Zero pairs a challenger that proposes tasks near the solver's current edge with a solver that attempts them [7]. Absolute Zero has one model propose code-reasoning tasks and solve them, with a code executor validating the proposed task and the answer [8]. Mutations belong to the evolutionary branch, where a model edits a scored program and the edits are the new data [15][21].
+
+\section{The verifier decides which one it is}
+
+The difference between a corpus that teaches a model and a corpus that merely confirms it is the verifier. The record's analysis of verifier-guided synthetic retraining is direct about it: injecting information through an external verifier --- a human or a better model --- prevents model collapse, and predicts near-term improvements followed by drift toward the verifier's knowledge centre; unless the verifier is perfectly reliable, those early gains plateau and may reverse [26]. The theory is developed in linear regression and confirmed on VAEs trained on MNIST and on fine-tuning SmolLM2-135M for XSUM [26]. The same analysis notes that repeated self-consumption without an external check degrades diversity.
+
+That is the judge study seen from the data side. A judge that rates plausibility rather than correctness is not a verifier, and a loop that trains on what it accepts fills its corpus with errors; the record's numbers for the failure are a judge pass rate rising from 0.72 to 0.94 while true accuracy stays at 0.20 across three seeds, with a strict three-judge ensemble still accepting 55 per cent of the errors [9]. The corpus is synthetic in both cases. What decides whether it is data is whether the thing that labelled it was checked against something it cannot see. \idx{synthetic data}
+
+\section{Provenance is a record, not a paragraph}
+
+Attribution for a generated corpus is not a sentence in a paper thanking the model that wrote it. It is a record of which generator, at which checkpoint, in which round, under which verifier, produced which samples. The run log in \code{harness.py} is the smallest such record this book's code keeps.
+
+\listing{harness-runlog}
+
+An entry is one round: the round number, the pass rate on the dev split, the samples charged, a digest of the split, whether the hidden split was scored and what it returned, the token count, the GPU-seconds, a free note, and a timestamp. One JSON file holds the rounds in order, and it is appended rather than rewritten, so the record cannot be edited to tell a better story afterwards without the older entries still standing behind it. Read as provenance, the fields answer the questions a reader of a synthetic corpus will ask: where the samples came from (round and generator), what selected them (the verifier named in the note), what they cost (samples, tokens, GPU-seconds), and whether the number attached to them was taken on items the loop had not seen (the split digest and the hidden flag). \idx{provenance}
+
+What the record does not carry is the licence of the generated output, and that is a field the reader has to add. A corpus of model-written solutions inherits the terms of the model that wrote it and of the code the repository is licensed under, and the two need not be the same. The report's own list of what a reproducible run should publish --- configs, seeds, checkpoints, token and GPU-hour logs alongside the results --- is the same list read as the provenance of a synthetic dataset, and it is on the list because few studies report compute-matched controls [2].
+
+\section{The licences, as the report records them}
+
+\tabref{tab:20-licence} quotes the licences the report records for the repositories this book names and adds nothing to them. Where the report's table carries no licence note for a research repository, this table reads "no licence stated": the licence was not verified, and none is assumed. \idx{licence}
+
+\begin{table}[H]
+\centering
+\caption{The licences the report records for repositories this book names, quoted as recorded.
+A repository whose licence the report does not record is written "no licence stated".}
+\label{tab:20-licence}
+\begingroup\small\hyphenpenalty=10000
+\begin{tabularx}{\textwidth}{@{}P{1.05in} P{1.45in} P{1.55in}@{}}
+\toprule
+\textbf{Project} & \textbf{Role in a loop} & \textbf{Licence as recorded} \\
+\midrule
+TRL & SFT, DPO, GRPO trainers & Apache-2.0 [32] \\
+verl & distributed RL post-training & Apache-2.0 [33][51] \\
+vLLM & rollout and serving engine & Apache-2.0 [52] \\
+SGLang & the second rollout engine & Apache-2.0 [53] \\
+Unsloth & low-VRAM GRPO guide and code & Apache-2.0 [34][56] \\
+OpenEvolve & program search & Apache-2.0 [21] \\
+AlphaEvolve minimal & reference implementation & Apache-2.0 [15] \\
+verifiers & RL environments library & MIT [54] \\
+RSI-Exam & benchmark code and harness & MIT [44] \\
+FlashAttention & attention kernel & BSD-3-Clause [57] \\
+SEAL & weight-level self-edits & no licence stated [14] \\
+OpenSIR & self-play GRPO & no licence stated [6] \\
+SPELL & three-role self-play & no licence stated [5] \\
+R-Zero & challenger and solver & no licence stated [7] \\
+\bottomrule
+\end{tabularx}
+\endgroup
+\end{table}
+
+Two clusters are visible in the table, and they predict what a reader will find on cloning. The general post-training stacks have licences, documentation and a release cadence; the loop-specific implementations are research code with a single configuration, a fixed model size, and in the recorded cases no licence stated at all. The gap between a paper's loop and a reproducible run is filled most often by TRL for single-GPU work and by verl for multi-GPU work, because both have absorbed the reward-function and rollout interfaces that the research repositories assume [32][33].
+
+The rest of the report's record runs in the same direction. The reference code for the older methods is recorded as Apache-2.0 in the cases of STaR, SPIN and SPPO [45][46][47] and of TinyZero [49]; DeepSeek-R1 as MIT [50]; the environment library as MIT [54]. Among the curated lists the report reads, Awesome-RSI is CC0-1.0 [38], the agent-survey companion list is MIT [40], the survey's own repository is MIT [41], and two others record no licence stated [39][42]. A reader who checks the table before cloning is doing the check the record itself did on 19 December 2026, and no more.
+
+\section{What a licence does not settle}
+
+Three things are licensed separately, and a reader should ask about each: the code in the repository, the weights of the model a recipe names, and the corpus the loop generates. A permissive licence on a training harness says nothing about the weights of the base model it trains, and neither says anything about the terms on which the generated solutions may be redistributed. The report is careful in the same way: licences and hardware notes are given where the repository states them, and entries without a licence note are projects whose licence was not verified. That caution is the usable rule, and it is cheap to apply --- read the repository's own licence file, read the model card of the weights the recipe names, and state in the dataset release what you found. \idx{attribution}
+
+There is a second reason to write the gap down rather than fill it by assumption. A repository with no licence stated is not permissively licensed; it is a repository whose terms the reader has not found. Writing "no licence stated" in a table makes the absence visible to the next reader, who would otherwise carry over the licence of the project beside it.
+
+\begin{pitfall}
+Quoting the code licence as if it covered the weights and the generated corpus. The table in this chapter records a licence for the repository where the report found one, and "no licence stated" where it did not; it says nothing about the base model a recipe names or the outputs a loop produces. A release that states one licence over all three has told its reader less than it appears to, and a repository cloned on the assumption that unlicensed research code is free to redistribute has told its author nothing at all. The fix is three lines: the repository's licence, the weights' licence, the generated corpus's terms.
+\end{pitfall}
+
+\begin{takeaway}
+\begin{itemize}
+\item Synthetic data comes from the policy's own samples, a questioner role inside the same model, seed problems, documents, or mutations of a program [1][11][6][5][15].
+\item The verifier decides whether a synthetic corpus teaches or merely confirms: with an external verifier, collapse is prevented; without one, gains plateau and may reverse unless the verifier is near-perfect [26]. A judge that scores plausibility is not that verifier [9].
+\item Provenance is a per-round record --- generator, verifier, samples, tokens, GPU-seconds, split digest --- and a reader should be able to rebuild it from the run log [2].
+\item The recorded licences include Apache-2.0 for TRL, verl, vLLM, SGLang, Unsloth, OpenEvolve and the AlphaEvolve reference, MIT for verifiers and RSI-Exam, and BSD-3-Clause for FlashAttention; SEAL, OpenSIR, SPELL and R-Zero are recorded as no licence stated [32][33][54][57][14][6][5][7].
+\item Ask for the licence of the code, the licence of the weights and the terms of the generated corpus separately; where the record has no licence, write "no licence stated".
+\end{itemize}
+\end{takeaway}
+
+\begin{exercises}
+\exercise{ex:20-1}{Name the five sources of new data in the acquisition stage [1], and say which of them a mutation loop uses when the archive holds scored programs [15].}
+\exercise{ex:20-2}{A colleague argues that the synthetic corpus is sound because the judge accepted 94 per cent of it. Answer with the two numbers that make the sentence insufficient, and with the reason a judge is not a verifier.}
+\exercise{ex:20-3}{What does the report's licence table record for SEAL, and what may a reader conclude from that about redistributing its code?}
+\exercise{ex:20-4}{Which two fields of the run log tell a reader whether a pass rate was taken on items the loop had not seen, and what does each contribute?}
+\exercise{ex:20-5}{A recipe names a base model and a training harness. State the three licence questions you would answer before publishing the corpus the recipe produces, and where you would look for each.}
+\end{exercises}

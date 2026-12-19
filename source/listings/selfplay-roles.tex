@@ -1,0 +1,24 @@
+\begin{listingpanel}{code/selfplay.py  /  lines 46--63}
+\begin{Verbatim}[numbers=left, firstnumber=46, numbersep=6pt,
+  xleftmargin=2.1em, fontsize=\fontsize{7.3}{9.0}\selectfont,
+  breaklines, breakanywhere, breaksymbolleft={}]
+def questioner(rng: random.Random, difficulty: int) -> Question:
+    """Propose a difficulty and write a sum with that many terms."""
+    terms = [rng.randint(1, 9) for _ in range(max(1, int(difficulty)))]
+    return Question(text=" + ".join(str(t) for t in terms),
+                    gold=str(sum(terms)), difficulty=len(terms))
+
+
+def responder(question: Question, skill: dict[int, float],
+              rng: random.Random) -> str:
+    """Answer correctly with probability skill[difficulty], else a near miss."""
+    if rng.random() < skill.get(question.difficulty, 0.0):
+        return question.gold
+    return str(int(question.gold) + rng.choice((-2, -1, 1, 2)))
+
+
+def verifier(question: Question, answer: str) -> bool:
+    """Compare the candidate answer with the exact value."""
+    return " ".join(str(answer).split()) == " ".join(question.gold.split())
+\end{Verbatim}
+\end{listingpanel}

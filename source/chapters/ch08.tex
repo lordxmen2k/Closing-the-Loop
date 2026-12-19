@@ -1,0 +1,216 @@
+\chapter{Group-Relative Policy Optimization}
+\label{ch:08}
+\chapterlead{Group-relative policy optimisation keeps every sample instead of filtering, and weights each one against its own siblings. This chapter writes its objective out, walks the two functions that compute it, and reads the library defaults that decide what a group of eight binary rewards actually contains.}
+
+\section{The critic that the method removes}
+
+Proximal policy optimisation carries two networks: the policy, and a value network trained to
+predict the return from the current state. The prediction is the baseline of the advantage
+estimate, the quantity that says how much better an action was than the model expected. The
+baseline \idx{baseline} reduces the variance of the gradient, and it does that job well, at a price. The second
+network is a second model to train, to keep in step with the policy, and to store, and its errors
+become the policy's errors.
+
+Group-relative policy optimisation \idx{group-relative policy optimisation} removes the critic and
+replaces its baseline with something that costs nothing to hold: the mean reward of a small group
+of samples drawn for the same prompt [32]. If a prompt is answered eight times and four of those
+answers pass the check, the baseline for that prompt is 0.5, and each answer is good or bad
+relative to its siblings. There is no value network, no value loss and no second set of optimiser
+states. What the method buys with the saving is a group: several generations per prompt, every one
+of them scored, before a gradient is taken at all. The two functions in \code{code/grpo.py} that
+follow are the whole of that change --- an advantage\idx{advantage} formed inside the group, and a
+loss that averages the clipped surrogate over a prompt's tokens.
+
+\section{The objective, written out}
+
+Let $q$ be a prompt, let the policy draw a group of $G$ completions $o_1,\dots,o_G$, let $R_i$ be the
+reward of the $i$-th completion, and let $r_{i,t}(\theta)$ be the ratio between the current and the
+old probability of the $t$-th token of completion $i$:
+\begin{equation}
+  r_{i,t}(\theta) = \frac{\pi_\theta(o_{i,t}\mid q, o_{i,<t})}{\pi_{\theta_{\mathrm{old}}}(o_{i,t}\mid q, o_{i,<t})}.
+  \label{eq:08-ratio}
+\end{equation}
+The objective the trainer maximises is
+\begin{equation}
+  \begin{aligned}
+  \mathcal{J}(\theta)
+  ={}& \frac{1}{G}\sum_{i=1}^{G}\frac{1}{|o_i|}\sum_{t=1}^{|o_i|}
+    \min\Big(r_{i,t}\hat{A}_{i,t},\ 
+      \operatorname{clip}(r_{i,t},\,1-\epsilon,\,1+\epsilon)\,\hat{A}_{i,t}\Big) \\
+  & - \beta\,\widehat{D}_{\mathrm{KL}}\!\left(\pi_\theta\,\|\,\pi_{\mathrm{ref}}\right),
+  \end{aligned}
+  \label{eq:08-grpo}
+\end{equation}
+with one advantage for every token of completion $i$, computed from the group's rewards alone:
+\begin{equation}
+  \hat{A}_{i,t} = \frac{R_i - \operatorname{mean}(R_1,\dots,R_G)}
+                       {\operatorname{std}(R_1,\dots,R_G) + \varepsilon}.
+  \label{eq:08-adv}
+\end{equation}
+Every symbol in those three lines has a job. The ratio is how much more likely the token has become
+under the new weights than under the weights that generated it. The inner sum averages over the
+tokens of one completion, so a long completion does not outvote a short one; the outer sum averages
+over the group of $G$ generations of one prompt. The \code{min} and the clip are PPO's device for
+refusing a step that would move the policy too far in one update, borrowed with the critic
+discarded. The last term is a penalty on moving away from a reference policy $\pi_{\mathrm{ref}}$, and
+its size is set by $\beta$.
+
+\section{The group mean as the baseline}
+
+The advantage is one function; it is equation~\eqref{eq:08-adv} written as code.
+
+\listing{grpo-group-advantages}
+
+The first decision the code records is the standard deviation's denominator: the population standard
+deviation, dividing by $n$ rather than by $n-1$, so the group is treated as the population it is. The
+second is what a flat group does. If every reward in the group is equal there is no spread to divide
+by, and the function returns zeros rather than dividing zero by a small constant; a group in which
+everything passed or everything failed therefore contributes nothing, which is the right behaviour
+and a fact worth remembering when the pass rate is near one or near zero. The third is the small
+$\varepsilon$ added to the spread, which is there to keep a division stable when the spread is close
+to zero.
+
+The arithmetic for a group of four binary rewards is worth doing once. For rewards $[1,0,0,0]$ the
+mean is 0.25; the squared deviations are 0.5625 once and 0.0625 three times; the population variance
+is their average, 0.1875; and its square root is 0.4330. The passing sample therefore takes the
+advantage 0.75 divided by 0.4330, which is 1.732, and each failing sample takes $-0.25/0.4330$,
+which is $-0.577$. Those advantages sum to zero, as they must, because they are deviations from
+their own mean. This is arithmetic on the formula, not a result from a run.
+
+\figref{fig:grpo-group} draws the same idea before any of that arithmetic: a row of rewards, the
+group mean as a line across them, and each bar scored against that line rather than against the
+reward's own scale.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_grpo_group.pdf}
+\caption{A group of rewards with its mean drawn across them. Every reward is scored against its
+own group: the ones above the line take positive advantages, the ones below take negative
+advantages, and each is divided by the group's spread. A group with no spread has nothing to
+score against.}
+\label{fig:grpo-group}
+\end{figure}
+
+Two properties of the construction are doing the work. Subtracting a quantity that does not depend on
+the sampled token leaves the expected gradient unchanged: the baseline is there to reduce variance,
+not to move the objective. And dividing by the group's spread makes the advantage a statement about
+the sample relative to its siblings rather than in the units of the reward. The library's default
+reward scaling is exactly that choice, \code{scale_rewards} set to \code{"group"} [32].
+
+\section{The clipped surrogate and the KL term}
+
+The loss is one function; it is the objective of equation~\eqref{eq:08-grpo} as code over a batch
+of tokens.
+
+\listing{grpo-loss}
+
+Three things in that listing reward a second look. The first is the ratio: it is formed as
+\code{math.exp(n - o)} from log-probabilities, because the difference of two log-ratios is a
+subtraction and stays finite where a quotient of tiny probabilities would not. The second is the
+clip. \code{clipped_surrogate} computes the minimum of the unclipped product and the clipped one,
+which is what makes the bound asymmetric in effect: for a positive advantage the product stops
+growing once the ratio passes $1+\epsilon$, and for a negative advantage the product is held at $0.8A$ once the
+ratio falls below $1-\epsilon$. A token this far from where the old policy put it stops pushing the
+update; the clip is a statement that the current batch has no more to say about it. The third is the
+KL term \idx{KL term} and the estimator is the one called k3: with $\delta = \log \pi_{\mathrm{ref}} - \log
+\pi_\theta$ the penalty is $\exp(\delta) - \delta - 1$, which is never negative and is zero exactly
+when the two policies agree. The code clamps $\delta$ so that the exponential cannot overflow, and
+the cost is a large mismatch being reported as a large mismatch rather than a crash.
+
+The KL switch is off in the default configuration. TRL documents \code{beta} as 0.0, with the
+reference model not loaded, and notes that DeepSeek-R1 used 0.001 [32]. A reader who takes
+\code{beta} from the default and a reference from nowhere gets an unpenalised policy that is
+stopped only by the clip and the length of the run; a reader who turns it on pays for a second model
+in memory every step. Which of those is right depends on what the reward can do wrong. With a
+deterministic check that is near-perfect, the penalty guards against a drift nothing else punishes;
+with a reward that can be gamed, it is a brake that does not stop the hack.
+
+\begin{table}[H]
+\centering
+\caption{The documented GRPO defaults of the library that implements the objective [32], and what
+each one does to a group. The first and the fourth together decide what the advantage can say.}
+\label{tab:08-defaults}
+\begingroup\small\hyphenpenalty=10000
+\begin{tabularx}{\textwidth}{@{}P{1.55in} P{0.90in} P{1.45in}@{}}
+\toprule
+\textbf{Setting} & \textbf{Default [32]} & \textbf{What it does to a group} \\
+\midrule
+\code{num_generations} & 8 & eight samples per prompt; the baseline is their mean \\
+\code{beta} & 0.0, reference not loaded & the KL term is off; R1 used 0.001 \\
+\code{max_completion_length} & 512 & the tokens the group is drawn from and scored over \\
+\code{scale_rewards} & \code{"group"} & divides the advantage by the group's spread \\
+\code{use_vllm} & \code{False} & generation runs through the trainer, not a server \\
+\bottomrule
+\end{tabularx}
+\endgroup
+\end{table}
+
+\tabref{tab:08-defaults} is worth reading in pairs. Eight generations and group scaling together
+decide what the advantage can say: the baseline of a group of eight binary rewards can only be a
+multiple of one eighth, and the spread is computed from eight numbers. Two settings with an
+interaction like that are a poor thing to leave at a default and then quote a paper's number
+against. The library also ships a built-in \code{accuracy_reward} in recent releases, so the
+common case --- match the extracted answer against a gold answer --- no longer needs a hand-written
+function [32].
+
+\section{What a group of eight binary rewards contains}
+
+Take the default group of eight and a reward that is right or wrong. Suppose the policy answers a
+prompt correctly with probability 0.9. The chance that all eight samples are correct is $0.9^8$,
+about 0.43; in a group like that the rewards are all 1.0, the spread is zero, and the advantages are
+zeros. Near the top of the policy's skill range, then, almost half of the prompts in a default
+batch teach the update nothing. At a solve rate of 0.5 the chance of a flat group is the chance of
+eight passes plus the chance of eight failures, $2 \times 0.5^8$, under one in a hundred. This is
+arithmetic on the binomial, not a measurement, but it changes how a run should be planned: the
+useful prompts are the ones where the policy half-succeeds, and the batch of prompts a reader
+chooses decides how much of the group signal survives.
+
+The toy trainer in the same module --- \code{toy_train}, which the next chapter reads --- is the
+demonstration that the two functions compose. It holds a four-action softmax policy per prompt,
+draws a group of eight, forms the advantages with \code{group_advantages}, takes the exact gradient
+of the clipped objective at ratio one with respect to the logits, steps, and then records the ratio
+drift and the KL after the update.
+
+\begin{pitfall}
+\begin{itemize}
+\item A flat group returns zeros. All-pass and all-fail groups are common when the pass rate is near
+one, and at the default eight generations the fraction is large enough to plan around.
+\item \code{beta} defaults to 0.0 with the reference model not loaded [32]. Taking the default
+means the KL term is absent, not small.
+\item The baseline is the group mean, so the advantage is a statement about siblings. A group drawn
+at one temperature and compared with a group at another is comparing two different questions.
+\item The group scaling divides by the spread of eight rewards. Change the group size and the
+advantage scale changes with it; a learning rate tuned on one group size does not carry.
+\end{itemize}
+\end{pitfall}
+
+\begin{takeaway}
+\begin{itemize}
+\item GRPO replaces the learned critic with the mean reward of a group of generations per prompt [32]:
+one fewer network, one more generation per prompt.
+\item The advantage is the group-centred, group-scaled reward: $\hat{A}_{i,t} = (R_i - \mathrm{mean}) /
+  \mathrm{std}$, and a zero-variance group contributes zeros rather than a division.
+\item The clip bounds how far the policy may move on one batch; the clip is asymmetric in its effect
+on positive and negative advantages.
+\item The KL term is off in the documented default \code{beta} of 0.0, with the reference model not
+loaded; DeepSeek-R1 used 0.001 [32].
+\item Eight generations per prompt and group reward scaling are the defaults to quote before
+comparing a paper's number with a run [32].
+\end{itemize}
+\end{takeaway}
+
+\begin{exercises}
+\exercise{ex:08-1}{A group of eight binary rewards has two passes and six failures. Work out the
+group mean, the population standard deviation, and the advantages of a passing and a failing sample.}
+\exercise{ex:08-2}{With a clip of 0.2, a ratio of 1.5 and an advantage of $+2$, which term of the
+minimum in equation~\eqref{eq:08-grpo} binds and what is the value? Repeat for a ratio of 0.5 and an advantage of $-1$.}
+\exercise{ex:08-3}{A run reports \code{beta} left at its default. What term of the objective is
+missing, and what does the library do about the reference model [32]?}
+\exercise{ex:08-4}{A prompt is answered eight times and all eight answers pass. What are the
+advantages, and what does the step learn from that prompt? What would change the fraction of such
+prompts in a batch?}
+\exercise{ex:08-5}{The advantages are divided by the group's standard deviation. What does that make
+the advantage invariant to, and what does it break if the group size changes between runs?}
+\exercise{ex:08-6}{\code{max_completion_length} defaults to 512 tokens [32]. What happens to a
+completion that reaches the cap before its answer is written, and how does that appear in the group?}
+\end{exercises}

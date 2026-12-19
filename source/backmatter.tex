@@ -85,6 +85,10 @@ comparison is not evidence of a gain.
 resampling the observed items with replacement. It says how much the number
 would move had the sample been drawn again.
 
+\item[\textbf{Archive}] The store a search keeps of the best program in each
+cell of a behavioural descriptor. It is the memory of a search, and its
+diversity is what stops the search collapsing onto one parent.
+
 \item[\textbf{De-anchoring}] Asking a judge to commit to a verdict before it
 sees the reference answer, then asking it to compare. An accept that the
 comparison does not confirm is flagged.
@@ -99,8 +103,20 @@ scored once. Its digest goes into the run log without revealing its items.
 verifier is available. A judge is a suspect until an anchor audit says
 otherwise.
 
+\item[\textbf{Group-relative policy optimisation}] A policy-gradient loop that
+scores a group of generations per prompt against the group's own mean, so
+no separate reward model or value network is needed [32].
+
+\item[\textbf{Harness}] The code around a loop that makes a claim checkable:
+two splits, a metric with an interval, a budget that has to match, and a
+run log.
+
 \item[\textbf{Log-odds}] The natural log of the odds of a correct answer. One
 unit is a large move; the multi-round effect this book quotes is 0.35 [2].
+
+\item[\textbf{Novelty filter}] A gate that drops a candidate whose similarity
+to anything already seen is above a threshold. It is what stops a self-play
+questioner from asking the same question again.
 
 \item[\textbf{Pass@1}] The fraction of items whose single answer was
 accepted. The book's default metric, because it needs no sampling machinery
@@ -109,6 +125,14 @@ to compute or to check.
 \item[\textbf{Run log}] The per-round record: dev pass, samples spent, split
 digest, hidden score if opened, tokens, GPU seconds. It is the raw material
 of any honest claim.
+
+\item[\textbf{Self-edit}] A fine-tuning example, hyperparameter setting or
+tool call written by the model and applied by a trainer, so that the
+update itself is the model's output [14].
+
+\item[\textbf{Self-play}] A loop in which the model supplies its own
+questions: one role asks, one answers, a verifier scores. Difficulty
+calibration and a novelty filter are what keep it from saturating.
 
 \item[\textbf{Verifier}] A deterministic, cheap, hidden check of an answer. A
 loop is only as strong as its verifier, because the verifier is what the
@@ -187,8 +211,8 @@ Proofs}.
 \end{description}
 
 \vspace{14pt}
-\noindent{\color{inkdim}Set in Cochineal (text), Eczar (display) and
-Inconsolata (code), with XCharter Math.\par}
+\noindent{\color{inkdim}Set in IBM Plex Serif (text), IBM Plex Sans Condensed
+(display), IBM Plex Sans (labels) and IBM Plex Mono (code), with XCharter Math.\par}
 \vspace{6pt}
 \noindent{\sffamily\color{accent}\bookImprint\par}
 \noindent{\sffamily\color{inkdim}\bookFactsDate\par}

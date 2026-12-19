@@ -1,0 +1,187 @@
+\chapter{The Harness}
+\label{ch:03}
+\chapterlead{This chapter builds the instrument the rest of the book measures with: two splits, one of which the loop never sees; a pass rate with an interval; a budget that refuses an unequal comparison; and a run log that makes the result checkable a month later.}
+
+\section{What a harness has to make impossible}
+
+A harness\idx{harness} is not a script that calls a model and prints a number. It is a set of
+refusals. Four refusals, in the code that follows, separate a measurement from a report: the
+hidden split cannot be read twice, a comparison at unequal budget is rejected rather than
+produced, a judge is audited against answers it cannot know are wrong, and a run leaves a record
+that another person can re-read. Each is a small piece of code and each is the difference between
+a claim that can be checked and a claim that has to be trusted.
+
+The reason to build the harness first is the one the previous chapter settled. The numbers in this
+field are modest, their intervals include losses, and the second round is worth less than the
+first [2]. Against that background a measurement that can resolve a 5-point difference is the
+only kind of measurement worth spending a round on. So Part~I installs the instrument before any
+loop family is taught.
+
+\section{Two splits, and one of them is sealed}
+
+The unit of evidence is an item: a prompt, the answer that counts as correct, and an identifier.
+\code{code/harness.py} holds items in a dataclass and keeps them in two sequences. The dev split
+is the split the loop may see: it may sample it, score on it, look at what it got wrong, and
+iterate against it as hard as it likes, because that is what a dev split is for. The hidden split\idx{hidden split}
+is held by the harness, and the only public route to a score on it is a method that will not run
+twice. The digest of the hidden set is stored so a run log can show which set was scored without
+revealing the set.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_harness_split.pdf}
+\caption{The two splits and the single score that separates them. The dev split is iterated
+against; the hidden split is scored once; the run log is the record that both happened.}
+\label{fig:harness-split}
+\end{figure}
+
+\figref{fig:harness-split} is that arrangement as a diagram. The left block is what the loop may
+see and the arc inside it is the iteration the loop is allowed to do. The right block is what the
+harness sees and the padlock is the code: one score, no going back. The bar underneath is the
+record. A reader who has seen this diagram has seen the whole design of Part~I.
+
+\listing{harness-sealed-split}
+
+The listing is worth reading line by line because each line is a boundary. The constructor
+refuses an item identifier that appears in both splits: a leaked identifier is the most common
+way a hidden set stops being hidden. The digest is a hash over the sorted identifiers, prompts
+and gold answers, which is how a run log can name the set without printing it. \code{open\_once}
+sets a flag and raises \code{SealedError} if it is called again. And \code{hidden\_items} is
+documented as a method for the harness only, because a loop that reaches for it has stopped
+being a loop under test.
+
+Two honest limits should be stated rather than discovered. A harness in Python cannot stop a
+determined loop from reading its own process memory, so the seal is a guard against accident,
+not an adversary. And a hidden split used fifty times stops being hidden, so the seal has to be
+counted: each scoring of the hidden set belongs in the run log, and a paper that reports the
+best of fifty hidden scores has reported a tuned parameter with a confidence interval attached.
+
+\section{The metric, and what it hides}
+
+With a split in place the next choice is the metric. \code{pass\_at\_1} is the fraction of items
+whose answer was accepted by whatever verifier the loop declares; the name is the field's, and it
+means what it says: one sample per item, scored pass or fail. The simplicity is the point. It is
+the same number the meta-analysis pools, it is what a leaderboard reports, and it is the one a
+reader can compute from a list of booleans.
+
+\listing{harness-pass1}
+
+The cost of that simplicity is that pass@1\idx{pass@1} is a proportion: it hides the variance that matters.
+Fifty items at 0.50 have a 95 per cent interval that reaches roughly 14 points either side, which
+is wider than most of the effects in the record. The metric also hides the verifier, because
+pass@1 computed with a strict exact-match check and pass@1 computed with a lenient judge are two
+different measurements wearing one name. That is why the harness records the verifier's name in
+the run log, and why judges get a chapter of their own.
+
+\section{An interval, from the data you have}
+
+The interval the harness reports is a percentile bootstrap\idx{bootstrap}: resample the outcomes with
+replacement, compute the statistic, repeat, and take the interval that contains 95 per cent of
+the resampled statistics. It needs no assumption about the shape of the distribution, which
+matters when there are fifty items and the statistic is bounded by zero and one, and it is short
+enough to read without a statistics library.
+
+\listing{harness-bootstrap}
+
+The listing seeds the resampling so two readers derive the same interval from the same outcomes,
+which is a small thing that saves a large argument. It returns the point estimate with its lower
+and upper bound. The rule for reading it is stated in the previous chapter and repeated here
+because it is the most common misreading in this field: an interval on one arm says how far the
+arm could move, and an interval on the difference of two arms says what a comparison supports.
+The harness computes both, and the paired form is the one to quote when both arms answered the
+same items.
+
+\begin{table}[H]
+\centering
+\caption{The four refusals in the harness, what each one prevents, and where the code enforces
+it.}
+\label{tab:03-refusals}
+\begingroup\small\hyphenpenalty=10000
+\begin{tabularx}{\textwidth}{@{}P{1.05in} P{1.6in} P{1.2in}@{}}
+\toprule
+\textbf{Refusal} & \textbf{What it prevents} & \textbf{In the code} \\
+\midrule
+An item in both splits & leakage dressed as a clean evaluation & constructor check \\
+A second hidden score & tuning against the test set & \code{SealedError} \\
+An unequal budget & buying a difference with samples & \code{compare\_matched} \\
+A silent judge & a scorer that grades its own reference & anchor audit \\
+\bottomrule
+\end{tabularx}
+\endgroup
+\end{table}
+
+\section{The budget record and the refusal to compare}
+
+A loop spends samples: every candidate answer, every retry, every question a verifier asks is
+charged. The harness keeps a budget record per arm, and a comparison is only allowed when the two
+records match. The reasoning is arithmetic rather than moral. If one arm drew sixty samples per
+item and the other drew eight, the first arm has had eight times as many chances to be right, and
+the difference is partly a difference of budget. Refusing to produce a number in that situation is
+the only honest output; the alternative is a number that means nothing and will nevertheless be
+quoted.
+
+The pattern the reader should take from this is that refusal is cheaper than repair. It is easy
+to build a comparison that silently absorbs an unequal budget --- divide by samples, average over
+rounds, normalise something --- and each of those repairs hides a decision. A harness that raises
+an exception forces the decision into the open, where it belongs.
+
+\section{The run log}
+
+The last refusal is the quietest: a result without a record is not a result. The harness writes
+one JSON file per run, and the file is the audit trail\idx{run log}: the split digest, the number of samples
+charged, the pass rate with its interval, the verifier's name, and the digest of the code that
+produced it. The log is append-only in intent and plain text in fact, so it can be read with
+anything and diffed between runs.
+
+Two conventions make it useful. The first is that the digest names the split without revealing
+it, so a reader can check that two runs used the same hidden set. The second is that every field
+a claim needs is in the log by construction, because the claim is assembled from the log rather
+than from memory. A run whose log cannot answer the five questions of \tabref{tab:02-report} has
+not been measured; it has been seen.
+
+\begin{runthis}
+python3 code/harness.py selftest
+
+python3 code/harness.py demo
+\end{runthis}
+
+A run log is also what makes a report cheap to write. The numbers in a table are fields in the file,
+not recollections of what the terminal printed, and a reader who wants to check one row can be given the
+file rather than a conversation about it. The habit costs one dict and a write on every run, and it is the
+difference between a project where a number can be traced to what produced it and one where every round
+is an anecdote that has to be believed again.
+
+The selftest is the harness checking its own refusals: it scores a toy split, tries to read the
+hidden split a second time and is refused, tries a comparison at unequal budget and is refused,
+and shows the de-anchored judge rejecting an anchor the plain judge accepted. The demo runs two
+arms at matched budget and prints the paired difference. Run both before trusting anything in
+Part~II; the chapters that follow take each refusal apart in turn.
+
+\begin{takeaway}
+\begin{itemize}
+\item A harness is four refusals: no shared item, no second hidden score, no unequal-budget
+comparison, no unaudited scorer.
+\item pass@1 is the right metric because it is the one the record pools; its weakness is that it
+is a proportion, so it needs an interval and a named verifier.
+\item The interval comes from a seeded percentile bootstrap, and the paired form of it is what a
+comparison supports.
+\item A budget record turns a difference in spend from an excuse into a refused comparison.
+\item The run log holds every field a claim needs; a run that cannot fill those fields has
+produced an impression, not a measurement.
+\end{itemize}
+\end{takeaway}
+
+\begin{exercises}
+\exercise{ex:03-1}{The hidden split's digest is stored in the run log but the items are not. What
+can a reader check with the digest, and what can they not check?}
+\exercise{ex:03-2}{One arm draws 8 samples per item and another draws 32 on the same items. The
+second arm reports a pass rate 6 points higher. What does the harness say, and what would you
+require before comparing them?}
+\exercise{ex:03-3}{The dev split is used for every round. Explain why a score on it cannot settle
+the claim, in terms the code enforces rather than in terms of good practice.}
+\exercise{ex:03-4}{A colleague wants to delete the second hidden score protection because it is
+inconvenient during iteration. What behaviour does it prevent, and what would you offer them
+instead?}
+\exercise{ex:03-5}{You have 50 items and a pass rate of 0.44. Using the bootstrap's logic, would
+you trust a reported gain of 0.06? What would you need?}
+\end{exercises}

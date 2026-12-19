@@ -1,0 +1,11 @@
+\solution{ex:10-1}{The questioner writes a question with its reference answer, the responder supplies an attempt, and the verifier supplies the right-or-wrong reward. The filter-and-finetune loop had to be given a pool of prompts and gold answers from outside; the questioner now produces both, and the verifier replaces the gold answer as the arbiter.}
+
+\solution{ex:10-2}{Difficulty 2 is picked, at a rate of 0.62, and is labelled \code{"kept"} because it lies inside the band from 0.3 to 0.7. Difficulty 1, at 0.95, would have been labelled \code{"too easy"}; difficulty 3, at 0.30, sits exactly on the lower edge and would also have been kept, since the band test is not strict.}
+
+\solution{ex:10-3}{The intersection has three tokens and the union four, so the Jaccard index is $3/4 = 0.75$. That is below the threshold of 0.8, so the question is kept; the filter rejects at or above the threshold, not near it.}
+
+\solution{ex:10-4}{The novelty of the pool: the duplicate fraction under the novelty filter, or an embedding distance from the questions already seen. A reward that rises while the pool repeats itself means the generated questions got easier, not that the model improved, which is the self-play decay the record names [6].}
+
+\solution{ex:10-5}{The generated problems cluster around familiar concepts, so the model is mostly answering questions like those that produced its own training data, and the update reinforces the familiar rather than extending the skill [6]. The single change is the novelty filter (with the diversity reward that pushes questions toward unfamiliar concepts), applied before any question is scored for correctness.}
+
+\solution{ex:10-6}{R-Zero's challenger is trained to propose tasks near the solver's current edge, so the band is implicit: a task the solver always passes or always fails is not near the edge and earns the challenger nothing, and the paired training moves the centre as the solver improves [7].}

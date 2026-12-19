@@ -1,0 +1,9 @@
+\solution{ex:18-1}{Harness revision, which costs inference only (up to 60 per cent lower inference cost reported after a few iterations [16]), and API-based evolutionary search, where the evaluator the reader writes is the only new artefact [21]. Both run against an API and need no training GPU; the 3B to 8B GRPO run on one 24GB or 48GB GPU is the third step, not the first.}
+
+\solution{ex:18-2}{54.33/510.8 = 0.106, so the smaller figure is a little over a tenth of the larger. It establishes that one method in the vendor's table used less memory than a second method in the same table; it does not establish a requirement for any 8B model at 20K context, because it is a comparison against the vendor's own baseline and at the vendor's stated configuration.}
+
+\solution{ex:18-3}{The 15 GB row is quoted for models up to 17B without a context length or a generation count, so it cannot be carried to a 20K-context, eight-generation run. The only figure in the table measured at that configuration is 54.33 GB for Llama 3.1 8B at 20K context and 8 generations [34], which does not fit a 24GB GPU: the run must shorten the context, cut the generations, or move to a larger device.}
+
+\solution{ex:18-4}{SEAL rewards a self-edit with the downstream performance of the updated model, and every reward evaluation therefore includes a fine-tune, on hardware the repository states as two A100 or H100 GPUs [14]. Filter-and-finetune pays one fine-tune per round on top of a sampling pass; SEAL pays a fine-tune per scored candidate.}
+
+\solution{ex:18-5}{It refuses any round that would take the ledger past its cap, so the arm cannot buy its gain with samples past the agreed budget. It does not yet let the reviewer price the run in tokens or GPU-seconds: the Budget class counts samples, and the token and GPU-second charges live in the telemetry ledger, so without those fields a matched sample budget is not yet a matched compute budget.}

@@ -1,0 +1,184 @@
+\chapter{From Loop to Release}
+\label{ch:22}
+\chapterlead{This chapter turns a loop that has passed its checks into a release: a one-page checklist, the artefacts a reader needs to re-derive the result, and a reading of the current frontier that keeps measurements apart from projections.}
+
+\section{A run is not a release}
+
+A run answers a question for the person who ran it. A release\idx{release} answers it for a reader
+who cannot ask a follow-up question, who may see the report a year later, and who has only what
+was published. The difference is not care; it is which artefacts exist. Given a pass rate and a
+description, a reader can repeat the experiment only by guessing at the rest, and the guess goes
+wrong in the places that matter: the prompt the baseline used, the samples charged to each item,
+which items were held out.
+
+The record says why this matters more here than in most fields. A meta-analysis of 55 studies and
+720 outcome series can pool an effect size and still not say how much of any measured gain is new
+capability rather than extra sampling, because few studies report compute-matched controls [2].
+A published artefact is the only thing that settles that after the fact. So the release is not a
+courtesy at the end of a project; it is the last measurement in the loop.
+
+\section{The one-page checklist}
+
+\tabref{tab:22-checklist} is the checklist\idx{checklist} compressed onto one page: a pass or a fail per row,
+and the place where the evidence lives. It is deliberately shorter than the chapters behind it,
+because a list that cannot be kept is not a list.
+
+\begin{table}[H]
+\centering
+\caption{The one-page checklist for a release. A loop passes or fails each row; the third column
+is where the evidence for the pass is kept.}
+\label{tab:22-checklist}
+\begingroup\small\hyphenpenalty=10000
+\begin{tabularx}{\textwidth}{@{}P{0.95in} P{1.7in} P{1.4in}@{}}
+\toprule
+\textbf{Check} & \textbf{Passes when} & \textbf{Where the evidence is} \\
+\midrule
+Scorer & a deterministic check, or a model with an audit & named in the run log \\
+Hidden split & sealed, digest recorded, scored once & the harness record \\
+Two arms & the same sample budget charged to each & the budget record \\
+Baseline & same prompt, same data version, same sampling [18] & the configuration \\
+Judge audit & pass rate printed against accuracy on known answers [9] & the audit output \\
+Round ledger & samples, tokens and GPU-seconds per round [2] & the run log \\
+Diversity & duplication rate and diversity measured each round [26] & the telemetry \\
+Stopping rule & declared before the first round & the configuration \\
+\bottomrule
+\end{tabularx}
+\endgroup
+\end{table}
+
+A release that passes every row has been measured; one that fails a row has a claim it cannot
+support, and the reader can see which row it was. Two rows repay a second look. The stopping rule
+cannot be retrofitted: a rule written after the last round is a description of that round, and
+only a rule written before it can tell a reader that the loop was not stopped where it happened
+to look best. And the judge audit is the row most often missing, which is the subject of the
+previous chapter: a model scorer without an anchor is a pass rate with nothing behind it.
+
+\section{What to publish}
+
+A release is four kinds of file and a log\idx{run log}. The configuration --- the files that set the loop's
+parameters, the prompts, the dataset version and the evaluator's arguments --- lets a reader run
+the same experiment rather than a similar one. The seed is what makes two runs one experiment;
+without it the second run is another sample from the same distribution, and the difference between
+them is noise until an interval says otherwise. The checkpoints are the state after each round,
+so a trajectory can be re-scored rather than only its end point. And the logs: tokens and
+GPU-hours per round, because the cost is what every budget claim rests on [2]. Those four are the
+artefacts the field's own account of its gaps asks for, and the papers that supply them are the
+ones whose gains can be re-derived.
+
+\listing{harness-harness}
+
+The listing is the harness at the end of its work. \code{SealedHarness} holds a split, a verifier
+and a log. \code{_run} charges one sample of the budget to every item it scores;
+\code{score_dev} may be called as often as the loop likes; \code{score_hidden_once} calls the
+split's \code{open_once} and will not run a second time. \code{record_round} is the line that
+makes a release: it writes the round number, the dev pass rate, the samples spent, the split's
+digest, whether hidden items were scored, the per-item outcomes, the tokens, the GPU-seconds and
+a free-text note. A publication that carries the output of that record and the configuration that
+produced it can be re-derived. One that carries a table of final numbers cannot.
+
+The artefacts a reader cannot ask for, and should be given anyway, are the runs that failed. A
+study of failure-only self-evolution reports a consistent repair-generalisation gap across three
+paradigms, multiple backbones and four interactive environments: experience derived from failures
+repairs previously failed tasks but rarely yields sustained improvement on unseen tasks [30].
+Publishing the failure, with the metric that revealed it, is the release nobody has an incentive
+to make --- and the one a reader of the field would use most.
+
+One file in the release is not about the run. Every corpus, model and repository it names carries
+a licence, and a research repository with none is described as having no licence stated rather
+than presumed free to reuse --- the provenance rule of chapter 20. A release's provenance file is
+where that attribution lives, and it is also where a reader learns what the synthetic data was
+generated from.
+
+\section{The frontier, read with the error bars}
+
+Four documents frame the frontier in December 2026, and they are worth reading together because
+they ask different questions of the same systems.
+
+RSI-Exam 1.0 is the benchmark that asks whether a research agent can improve an already-working
+method and make the improvement generalise to unseen inputs [17]. It has 80 tasks, 35 public and
+45 private, contributed by more than 130 experts from 50 institutions; 19 systems were evaluated
+through 1,520 rollouts of up to 12 hours each; a sealed verifier executes each submitted method
+once on hidden inputs; and the score is anchored at 0 for the inherited starter, 60 for a measured
+reference solution and 100 for a justified ceiling. No system reaches the reference level. The
+leaders sit at 48.7 and 47.2, and the rank correlation between the public and the private ranking
+is 0.99 [17]. What it changes is the question: not whether a model can raise a score, but whether
+an agent can improve a working method in a way that survives unseen inputs.
+
+RSI-Index takes the aggregation route: 104 long-horizon tasks from 13 benchmarks onto a
+difficulty-weighted 0-100 scale, and 728 runs of seven frontier models [29]. Its finding is the
+practical one: larger time and reasoning budgets bring limited mean gains, yet change which model
+leads [29]. A leaderboard that does not fix the budget is measuring the budget.
+
+The Anthropic Institute working paper on the pace of AI progress asks a different question
+again, and projects rather than measures: modelling recursive self-improvement as a growth process, it puts a capability index
+around 186 at the time of writing and above 300 by the end of 2028 in 69 per cent of the cases
+examined [31]. It is a model projection, not a measurement, and a reader who quotes the 300
+should keep the word projection in the same sentence.
+
+The fourth is a position paper, \emph{The Last AI Built by Humans}, and it gives the field a
+ladder\idx{autonomy ladder} rather than a score:
+improvement-execution, improvement-strategy, experience-acquisition, environment-adaptation and
+recursive meta-improvement autonomy, with a headroom-closed index proposed as the diagnostic that
+places a system on it [4]. It is the only one of the four that asks what a system is allowed to change
+rather than how high it scores, and it is the right companion to a benchmark that stops at 48.7.
+
+\section{The claim a release may make}
+
+After the checklist and the artefacts, the sentence a release has earned is bounded. On a hidden
+split scored once, at a sample budget both arms paid, the loop moved pass@1 from one number to
+another with an interval on the difference. The scorer was a deterministic check, or a judge
+whose pass rate and anchor accuracy are printed. The configuration, seed, checkpoints and the
+token and GPU-hour logs are in the repository. The sentence the evidence does not license is that
+a system improves itself. Between the two sentences lies the distance this book has travelled.
+
+\section{The scorer is the loop}
+
+Four families were taught in this book and they differ in what a round moves: weights, programs,
+an archive of discoveries, or the prompt files around a frozen model. What decides which way any
+of them moves is the thing that scores it. The record makes the argument four times over. The
+pooled effect of weight-updating loops is a shift of 0.35 in log-odds across rounds, with
+prediction intervals that include losses and a mean trajectory that does not accelerate [2]. A
+judge can be climbed from 0.72 to 0.94 while accuracy stands still at 0.20 [9]. A verifier that
+is not near-perfect sets the ceiling on repeated self-training, where early gains plateau and may
+reverse [26]. And the benchmark at the frontier reports 19 systems, none of which reaches the
+reference level [17].
+
+So the last advice is the first advice: choose the scorer before the loop. A scorer that can be
+run, audited and held fixed is worth more than a round, because the round is only as strong as
+it. Build that first, measure with it, publish what it measured, and stop when it says the gain
+is gone --- and if you cannot build it, do not loop. The loops that produced something a stranger
+could check are the ones whose scorer was external and executable: a unit test, an evaluator, a
+sealed verifier running a submitted method once on hidden inputs [17]. That is the whole thesis,
+and it fits in one line. The scorer is the loop.
+
+\begin{takeaway}
+\begin{itemize}
+\item A release is a run another person can re-derive: the checklist passed, and the
+configurations, seeds, checkpoints, token and GPU-hour logs published with the numbers.
+\item Four documents frame the frontier: a benchmark no system has reached the reference level
+of [17], an index whose lead changes with the budget [29], a growth model quoted as a projection
+[31], and a ladder of what a system may change [4].
+\item The claim a release earns is bounded: a scorer, a sealed split scored once, two arms at
+equal budget, an interval, and a number.
+\item A loop is only as strong as the thing that scores it.
+\end{itemize}
+\end{takeaway}
+
+\section*{Exercises}
+\begin{exercises}
+\exercise{ex:22-1}{Name four artefacts a release should publish beyond the final numbers, and say
+what each one lets a reader check.}
+\exercise{ex:22-2}{On RSI-Exam 1.0 the leading system scored 48.7 against a reference solution of
+60 and a ceiling of 100. How many points separate it from the reference, and what does the
+public-to-private rank correlation of 0.99 tell a reader about how much the private ranking could
+move [17]?}
+\exercise{ex:22-3}{RSI-Index reports 728 runs of seven frontier models over 104 long-horizon
+tasks. How many runs per model is that, and what does the finding that larger budgets change
+which model leads imply for a leaderboard entry [29]?}
+\exercise{ex:22-4}{A working paper puts a capability index around 186 at the time of writing and
+above 300 by the end of 2028 in 69 per cent of the cases examined [31]. What increase does that
+imply in percentage terms, and how should the sentence be written?}
+\exercise{ex:22-5}{A system can apply improvements a human has specified but cannot choose which
+improvements to attempt. Where does it sit on the autonomy ladder [4], and which rung would let
+it choose what to learn from?}
+\end{exercises}

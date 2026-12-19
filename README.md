@@ -16,7 +16,7 @@ source/       the book: preamble, identity, front and back matter, parts and cha
 code/         the runnable modules, stdlib-only, each with a selftest, and code/tests/
 build/        listing extractor, manuscript gate, source generator, cover builder, verify.py
 research/     sources.tsv and the ledger, outline, briefs, cover draw, corrections, research log
-fonts/        Cochineal, Eczar, InconsolataN, XCharter-Math, DejaVu Sans Mono (fallback)
+fonts/        IBM Plex Serif, Sans, Sans Condensed and Mono; XCharter-Math; DejaVu Sans Mono (fallback)
 figures/      the computed figures and the covers
 output/       the built book
 ```
@@ -24,11 +24,27 @@ output/       the built book
 ## Code
 
 ```sh
-python3 code/harness.py selftest      # sealed split, pass@1, bootstrap CI, judge audit
+python3 code/harness.py selftest        # Part I: sealed split, pass@1, bootstrap CI, judge audit
+python3 code/bootstrap.py selftest      # Part II: filter-and-finetune on a toy verifier
+python3 code/grpo.py selftest           # Part II: group advantages, clipped loss, a toy policy
+python3 code/selfplay.py selftest       # Part II: questioner, responder, verifier; calibration
+python3 code/evolve.py selftest         # Part III: archive, mutation, sandboxed evaluator
+python3 code/revise.py selftest         # Part III: pairwise harness revision, keep-best
+python3 code/telemetry.py selftest      # Part IV: diversity, duplication, budget accounting
 python3 -m unittest discover -s code/tests -p "test_*.py"
 ```
 
+## Build
+
+```sh
+./build.sh                # the full gate: listings, manuscript, LaTeX, index, verify
+./build.sh --no-gate      # the same build without the manuscript gate
+```
+
+The built book is [output/Closing-the-Loop.pdf](output/Closing-the-Loop.pdf).
+
 ## Status
 
-Foundation: identity, verified source ledger (57 rows), outline (4 parts, 22 chapters), four part briefs,
-and `code/harness.py` with its selftest and tests. Design direction and build pipeline follow.
+The preface, twenty-two chapters in four parts, the solutions appendix, the glossary, the sources and the
+index are in `source/`; the seven code modules are in `code/`; the figures and the two cover plates are in
+`figures/`. A change to a fact goes into `research/sources.tsv` and `research/corrections.md` first.

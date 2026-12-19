@@ -1,0 +1,192 @@
+\chapter{Evolution of Programs}
+\label{ch:13}
+\chapterlead{This chapter shows how a search over programs remembers what it found: an archive with one entry per kind of program, a parent drawn from it, one local edit, and a candidate refused when it fails to beat its cell. It walks that machinery in \code{code/evolve.py} and places AlphaEvolve [15], OpenEvolve [21] and ShinkaEvolve [22] against what each adds.}
+
+\section{The loop that changes no weights}
+
+Part~II changed weights. The loop in this part changes none: it proposes a program, scores the program
+with an evaluator, and keeps the best of each kind of program in an archive [1]. Two things follow from
+leaving the weights alone. A round is cheap, because its unit of work is one candidate evaluated
+rather than one training run; and the ceiling of the loop is a property of the evaluator, which is code
+the practitioner wrote. The loop still needs its three parts --- generator, scorer,
+memory --- and the systems here differ mainly in the memory.
+
+AlphaEvolve orchestrates an ensemble of LLMs that make direct edits to code, scores each candidate
+with one or more evaluators, and keeps improving the algorithm in an evolutionary loop [15]. The white
+paper reports a procedure for multiplying two 4×4 complex-valued matrices with 48 scalar
+multiplications, described as the first improvement over Strassen's algorithm in this setting after 56
+years, together with a more efficient data-centre scheduling algorithm, a functionally equivalent
+simplification in hardware-accelerator circuit design, and an acceleration of the training of the LLM
+that underpins AlphaEvolve itself [15]. The public repository carries a minimal implementation that
+executes LLM-generated code inside Docker, and the data and verification notebooks for the
+matrix-multiplication result [15].
+
+Two open implementations make the design reproducible. OpenEvolve (Apache-2.0) provides MAP-Elites
+quality-diversity search, island populations with migration, multi-objective Pareto selection, weighted
+LLM ensembles, and evaluator-output feedback; it supports any OpenAI-compatible API, and marks the region
+it is allowed to change with EVOLVE-BLOCK comments [21]. ShinkaEvolve adds three sample-efficiency mechanisms --- parent sampling that balances
+exploration and exploitation, code-novelty rejection sampling, and bandit-based selection among models
+--- and reports a state-of-the-art circle-packing solution found with 150 samples [22].
+\tabref{tab:13-systems} sets the three side by side.
+
+\begin{table}[H]
+\centering
+\caption{The three systems against what each adds to the archive, and the result each reports.}
+\label{tab:13-systems}
+\begingroup\small\hyphenpenalty=10000
+\begin{tabularx}{\textwidth}{@{}P{0.95in} P{1.55in} P{1.5in}@{}}
+\toprule
+\textbf{System} & \textbf{What it adds to the archive} & \textbf{Reported result} \\
+\midrule
+AlphaEvolve [15] & an LLM ensemble editing code directly, scored by one or more evaluators & 48 scalar multiplications for two 4×4 complex-valued matrices \\
+OpenEvolve [21] & MAP-Elites cells, islands with migration, Pareto selection, evaluator feedback & an Apache-2.0 implementation; EVOLVE-BLOCK regions \\
+ShinkaEvolve [22] & parent sampling, code-novelty rejection, bandit selection among models & a circle-packing solution found with 150 samples \\
+\bottomrule
+\end{tabularx}
+\endgroup
+\end{table}
+
+\section{The archive is a grid, not a leaderboard}
+
+A leaderboard keeps one number. An archive keeps one entry per kind of solution, where `kind' is
+fixed by a descriptor the practitioner chooses. The scheme is MAP-Elites \idx{MAP-Elites}: map a
+candidate to a cell by its behaviour, keep the best candidate in each cell, and the archive becomes a
+grid whose occupied cells are the varied things the search has found so far. OpenEvolve runs the
+scheme with islands and migration [21]; the toy in \code{code/evolve.py} runs the plain grid.
+
+In the toy the descriptor \idx{descriptor} is the pair of the program's length modulo 4 and its number
+of additions capped at 3, and the grid is 4 by 4, so the archive holds at most 16 programs. The
+descriptor is deliberately crude: it describes the shape of a program rather than its score, and that
+is the point. A grid keyed by score would have one occupied cell, the best program, and no diversity
+at all --- which is a leaderboard with extra storage. \figref{fig:evolve-archive} draws the
+arrangement round which the rest of the loop turns.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_evolve_archive.pdf}
+\caption{The archive as a grid with one entry per cell, a parent sampled from it, mutated and
+evaluated, and the result written back into the cell it belongs to when it is the best that cell has
+held. The one filled cell marks an entry with a score of 0.9.}
+\label{fig:evolve-archive}
+\end{figure}
+
+\listing{evolve-archive}
+
+Read the listing as three duties. \code{insert} clips a descriptor into the grid, looks up the
+incumbent of that cell, and writes the candidate only when the cell is empty or the candidate scores
+at least as well; it returns a flag that says whether a write happened. \code{sample_parent} sorts the
+occupied cells, weights each by the score stored in it with a floor of $10^{-6}$, and draws one cell
+with probability proportional to that weight, so a cell whose best score is zero remains drawable but
+is nine hundred thousand times less likely to be drawn than a cell at 0.9. \code{best} returns the
+highest-scoring entry and \code{occupancy} the number of occupied cells. There is no transcript and no
+record of what was tried and failed: the loop's memory is the best program per cell and nothing else.
+
+\section{A parent drawn by weight}
+
+Parent sampling \idx{parent sampling} is where the exploitation sits. Drawing the best program every
+time is hill climbing from one point; drawing uniformly ignores the scores. The toy draws in proportion to the
+archived score, so the best program is selected more often than any other without ever being
+guaranteed. ShinkaEvolve makes the balance an explicit mechanism --- parent sampling that balances
+exploration and exploitation is one of its three sample-efficiency devices [22] --- and OpenEvolve
+adds island populations with migration, so that a stalled island can be repopulated from another [21].
+
+The toy has neither islands nor an explicit novelty filter: the cell is its only diversity mechanism,
+and the cell is a coarse description. Two programs of the same length modulo 4 with the same capped
+addition count share a cell however different they are, so the 16 entries are 16 kinds only in a
+loose sense. Diversity here is a property of the descriptor first and of the search second, which is
+why the descriptor deserves the same care as the evaluator.
+
+\section{One local edit}
+
+\listing{evolve-mutate}
+
+The listing tokenises the program with a regular expression, then finds its atoms \idx{atom}: the
+top-level operands, each a name, a number, or a balanced group. The operator is drawn from a six-tuple
+in which \code{duplicate} appears twice, so one edit in three duplicates a subterm. The five branches
+replace one operator with another, swap two atoms, append a constant between 1 and 3, parenthesise an
+atom, or append a copy of an atom. Two guards matter as much as the operators: a program with no
+tokens is returned unchanged, and any result longer than 80 characters is returned as the parent, so
+the loop cannot grow its way past the cap one edit at a time.
+
+Mutation \idx{mutation} here is local in a strict sense --- one operator, one swap, one constant, one
+pair of parentheses, one duplicated subterm --- and after each of them the token sequence is still an
+expression, because parentheses are only ever added around a balanced span. The selftest asserts it rather than
+arguing it: 300 mutations of \code{a+b}, each compiled. The constraint is also the limit. No mutation introduces a name the
+parent did not already contain, so a search that starts from \code{a+b} can reach \code{a*b+a}, since
+both names are present in the seed, and cannot reach an expression in a third variable. AlphaEvolve's
+LLM edits work at the other end of the scale, with a language model rewriting regions of a file [15],
+and OpenEvolve marks exactly the region it may touch [21]. Both are saying the same thing: the
+mutation operator defines the reachable set, and the evaluator defines the height of the hill inside
+it.
+
+\section{The refusal that keeps the archive worth reading}
+
+Every candidate is evaluated, and the archive refuses most of them. \code{insert} returns false when
+the cell already holds a program at least as good, and \code{evolve} inserts only a result whose
+\code{ok} flag is true, so a candidate that timed out or failed to compile never reaches the archive
+at all. ShinkaEvolve goes further and makes code-novelty rejection sampling an explicit mechanism
+[22], which is a refusal on the input side of the evaluator rather than the output side: a candidate
+too like something already scored is dropped before it can spend an evaluation. The toy's nearest
+equivalent is the cell. A candidate that lands in an occupied cell and does not beat the incumbent is
+dropped, and a candidate in a fresh cell is always kept, however low its score.
+
+One small weakness in that gate is worth naming. The comparison is \code{score >= current[1]}, so a
+tie replaces the incumbent. A duplicate that scores the same as its parent therefore writes itself
+into the cell, which costs nothing when the strings are identical and costs the archive a distinct
+program when two different programs tie. A strict \code{>} would keep the first.
+
+\section{What the reported results are worth}
+
+Two numbers are the field's own evidence for this family, and both are worth reading with their units.
+The matrix-multiplication result is 48 scalar multiplications for two 4×4 complex-valued matrices and
+a first improvement over Strassen's algorithm in this setting after 56 years [15]; the circle-packing
+result was found with 150 samples [22]. Neither is a training gain. Both are the score of a program
+under an evaluator, which is why they can be checked by running the evaluator again --- and the
+AlphaEvolve repository ships the verification notebooks for the first [15].
+
+A sample \idx{sample} is the unit of budget in this family: one candidate proposed and scored.
+ShinkaEvolve's three mechanisms are all described as sample-efficiency mechanisms [22], which is a
+weaker claim than a compute claim, and it is the honest form for this family because the work per
+sample is small enough to count. The position paper on verifiable rewards lists
+budget mismatch between a method and its baseline among the confounds in headline numbers [18]; in a
+program search, matching budgets is easy to state --- count the candidates each search scored --- and
+easy to forget when the winner's best program is reported without the number of attempts behind it. A
+search that reports a program should report how many candidates it scored to find it.
+
+There is one ceiling, and it is the evaluator's. An analysis of verifier-guided retraining finds that
+unless the verifier is perfectly reliable, early gains plateau and may reverse [26], and the argument
+applies to tests as much as to models: a program search is bounded by what its tests can tell apart.
+For a program the tests are exact where they are exact and silent where they are silent, and the
+difference is the subject of the next chapter.
+
+\begin{pitfall}
+\begin{itemize}
+\item An archive is a training set. The score of the top entry was taken on the same cases the search
+chose against, so it is not a held-out number; the harness of Part~I is what turns it into one.
+\item A grid keyed on score has one cell. Diversity comes from the descriptor, and a descriptor that
+is coarse gives coarse kinds.
+\item A local mutation cannot add a name the parent lacks. Choose the seed for the reachable set it
+permits, not for its score.
+\item \code{score >= current[1]} lets a tie evict the incumbent; prefer \code{>} if distinct programs
+are the point of the cell.
+\item When a search reports a program, ask for the number of candidates it scored to find it. A
+sample is the unit of budget here [22], and best-of-many is not a single-shot result [18].
+\end{itemize}
+\end{pitfall}
+
+\begin{exercises}
+\exercise{ex:13-1}{The archive grid is 4 by 4 and the descriptor is the program's length modulo 4
+and its additions capped at 3. Explain why the archive can hold at most 16 programs, and why a grid
+keyed by score instead would hold one.}
+\exercise{ex:13-2}{Three occupied cells hold programs scoring 0.2, 0.5 and 0.9. Work out the
+probability that \code{sample_parent} draws the 0.9 cell, and the probability it draws the 0.2 cell.}
+\exercise{ex:13-3}{In \code{mutate} the kind is drawn from a six-tuple in which \code{duplicate}
+appears twice. What is the probability of a duplication edit, and what does the function return when a
+result exceeds 80 characters?}
+\exercise{ex:13-4}{A colleague proposes drawing the parent uniformly from the occupied cells instead
+of by weight. Name one thing the change buys and one thing it costs, and say which archived programs
+the weighted rule favours.}
+\exercise{ex:13-5}{A search reports a state-of-the-art circle-packing program found with 150 samples
+[22]. Define a sample in this family and give the second number you would ask for before comparing
+that search with a slower one.}
+\end{exercises}

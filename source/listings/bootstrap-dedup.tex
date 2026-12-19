@@ -1,0 +1,19 @@
+\begin{listingpanel}{code/bootstrap.py  /  lines 97--109}
+\begin{Verbatim}[numbers=left, firstnumber=97, numbersep=6pt,
+  xleftmargin=2.1em, fontsize=\fontsize{7.3}{9.0}\selectfont,
+  breaklines, breakanywhere, breaksymbolleft={}]
+def dedupe(candidates: Sequence[str]) -> tuple[list[str], int]:
+    """Keep the first occurrence of each normalised candidate."""
+    kept: list[str] = []
+    seen: set[str] = set()
+    total = 0
+    for candidate in candidates:
+        total += 1
+        key = normalise(candidate)
+        if key in seen:
+            continue
+        seen.add(key)
+        kept.append(key)
+    return kept, total - len(kept)
+\end{Verbatim}
+\end{listingpanel}

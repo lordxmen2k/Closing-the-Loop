@@ -1,0 +1,193 @@
+\chapter{Rewards You Can Check}
+\label{ch:09}
+\chapterlead{Reinforcement learning with verifiable rewards stands on a check that a program can run rather than a model that can be believed. This chapter states the four clauses of that check, names the measurement gaps its critics have found, and trains a toy policy with an exact gradient so that the machinery is visible in arithmetic rather than in a framework.}
+
+\section{The reward a program can run}
+
+Reinforcement learning with verifiable rewards\idx{reinforcement learning with verifiable rewards}
+(RLVR) replaces the learned reward model with a check: the final answer matches the gold answer, the
+program passes its unit tests, the code executes and produces the expected value. The check is not
+a model opinion; it is a program, and so it can be run again on the same input and give the same
+verdict. That is the whole attraction. A judge trained on human preferences has a distribution of
+opinions and an exploitable blind spot, while an exact match has neither. When an answer can be
+checked, the loop that optimises against the check is the tightest loop in this book.
+
+The executor is the clearest case. Absolute Zero has one model propose code-reasoning tasks and
+solve them, with a code executor validating the proposed task and verifying the answer, and reports
+state-of-the-art results on coding and mathematical reasoning without any external data [8]. The
+verifier in that system is not a second model; it is the interpreter. The same pattern holds across Part~II: the reward is a program's verdict, and the question is
+what that verdict is worth.
+
+\section{The four clauses of the contract}
+
+A verifier \idx{verifier contract} has to satisfy four conditions before a loop can be built on it, and each clause is a
+property of the code rather than a recommendation. It must be deterministic: the same input returns
+the same verdict, or the loop is optimising a coin. It must be cheap: a check that costs a second
+model's forward pass is not a filter but a second scorer, and the cost moves to the wrong row of
+the budget. It must be hard to game: the check looks at the thing you care
+about, so a pass is an answer you would accept. And it must be hidden: the
+items scored at the end are not the items the loop trained on, and the loop never sees the verdicts
+it did not receive from the check that scored its winners.
+
+The failure each clause prevents is distinct, and none of the others covers it. A non-deterministic
+reward is exploited exactly as a judge is exploited; the judge analysis in the wider record shows
+the shape of that failure, where a policy occupies the region the scorer accepts rather than the
+region the task requires [9]. A costly check is not cheaper than the thing it replaces. A gameable
+check rewards the proxy: a string-matcher that accepts a bare number rewards the policy that writes
+a number without the argument, and an executor that accepts any program that runs rewards the
+program that prints the expected output. A visible verifier turns the hidden evaluation into a
+second training set. \tabref{tab:09-contract} sets the four clauses against what each asks and what
+breaks without it.
+
+\begin{table}[H]
+\centering
+\caption{The verifier contract: four clauses a check has to satisfy before a loop can be built on
+it, and the failure each one excludes.}
+\label{tab:09-contract}
+\begingroup\small\hyphenpenalty=10000
+\begin{tabularx}{\textwidth}{@{}P{0.9in} P{1.6in} P{1.55in}@{}}
+\toprule
+\textbf{Clause} & \textbf{What it requires} & \textbf{What breaks without it} \\
+\midrule
+Deterministic & the same input returns the same verdict & the loop optimises a coin \\
+Cheap & a check per candidate, not a second model & the reward is a second scorer \\
+Hard to game & a pass is an answer you would accept & selection on the proxy \\
+Hidden & the scored items are unseen by the loop & the evaluation is a training set \\
+\bottomrule
+\end{tabularx}
+\endgroup
+\end{table}
+
+\section{The hidden costs and the measurement gaps}
+
+A checkable reward makes the reward honest; it does not make the comparison honest. The position
+paper that names the family's gaps identifies three confounds in the headline numbers: a budget
+mismatch between the method and its baseline, attempt inflation and calibration drift that convert
+abstentions into confident answers, and benchmark data contamination. Several widely cited gaps
+shrink substantially or disappear once budgets, prompts and dataset versions are matched [18]. The
+confounds are about the measurement rather than the reward: each leaves the score untouched and
+changes what it means.
+
+Budget mismatch is the one a group-relative run invites most easily, because the method's cost is
+a group of generations per prompt while the baseline it is compared with may draw one. If the
+method draws eight samples and the baseline one, the method has had eight chances per prompt to be
+right. Attempt inflation has a similar shape: a policy that answers every
+item, however badly, scores higher on accuracy than one that abstains when unsure, and a training
+signal that rewards the confident answer pushes abstentions towards guesses. Contamination needs
+the sealed split of Part~I rather than a better verifier. The record reports as open how much of
+the measured gain is new capability rather than extra sampling, extra attempts or familiar items,
+because few studies report compute-matched controls [2][18].
+
+\section{Saturation, and when the verifier stops teaching}
+
+A verifier stops teaching in two ways --- both a form of saturation \idx{saturation} --- and both are visible before the benchmark plateaus. The
+first is arithmetic. With a group of eight binary rewards, a prompt the policy answers correctly
+with probability 0.9 has all eight samples correct about 0.43 of the time; such a group has zero
+spread, its advantages are zeros, and the step learns nothing from it. At the bottom of the range
+the same holds: a prompt answered correctly with probability 0.05 has eight failures almost every
+time. The verifier is still checking, still correct, and still cheap; it simply has nothing to say
+at the extremes, which is why the middle of the skill range is where a run does its work.
+
+The second way is stated as a theorem rather than a measurement. A 2026 analysis of verifier-guided
+synthetic retraining shows that injecting information through an external verifier---a human or a
+better model---prevents model collapse, and predicts near-term improvements followed by drift
+toward the verifier's knowledge centre; unless the verifier is perfectly reliable, those early
+gains plateau and may reverse [26]. The theory is developed in linear regression and confirmed on
+VAEs trained on MNIST and on fine-tuning SmolLM2-135M for XSUM [26]. The reading is not that the loop is
+useless: the ceiling is set by the verifier's knowledge, and repeated self-consumption without an
+external check degrades diversity while the training reward climbs [26]. A run that tracks its training reward and
+nothing else will see the climb and miss the drift.
+
+\section{One toy training run with an analytical gradient}
+
+The toy trainer below is the smallest version of everything above: a four-action softmax policy
+per prompt, a group of eight samples, a reward table that is the verifier, and a gradient taken by
+hand rather than by an autodiff engine.
+
+\listing{grpo-toy-train}
+
+Read the loop in the order it runs. The logits of each prompt's four actions are turned into
+probabilities by a softmax; a group of eight actions is drawn from those probabilities; the reward
+is 1.0 when the drawn action equals the gold action and 0.0 otherwise. The group of eight rewards
+goes through \code{group_advantages}, which is the baseline and the scaling of the previous
+chapter. Then comes the gradient, and it is exact rather than approximate. For a softmax policy the
+gradient of the log-probability of action $a$ with respect to logit $z_j$ is $(j = a) - p_j$: one
+minus the action's own probability for its own logit, and minus the probability for every other
+logit. That expression is the \code{((j == a) - probs[j])} term in the listing, and it is the only
+place where the policy gradient \idx{policy gradient} appears.
+
+The coefficient in front of it carries both terms of the objective. The advantage enters with a
+minus because the trainer is descending the loss; the beta term is the derivative of the KL
+penalty with respect to the token's log-probability, $1 - \exp(\delta)$, which is the k3 estimator
+of the previous chapter differentiated. The whole gradient is divided by the number of tokens in the
+batch, as the mean over tokens in the objective requires. The update subtracts a fixed multiple of the gradient
+from the logits, which is ordinary stochastic gradient descent and nothing more.
+
+One detail of construction is worth noticing. The gradient in the listing is taken at ratio one---that is, at the point where the
+current and old policies agree. The clipping is inactive there, so the gradient of the clipped
+surrogate is simply the advantage times the score function; the clip only bites after the update,
+on the next batch, when the ratio has moved. The listing then measures that movement: it evaluates
+\code{grpo_loss} on the pre-update log-probabilities and the post-update ones, and records the
+ratio drift and the mean KL beside the mean reward. The selftest checks the arithmetic a reader can
+do by hand --- the advantages of $[1,0,0,0]$, a zero-variance group, a clipped surrogate that stops
+growing --- and checks that a run with $\beta$ above zero keeps its KL well below a run with $\beta$
+at zero. Those are assertions about the code, not results from a run.
+
+\section{What the run is running on}
+
+The stack a real run uses is a hardware note here rather than a table; the table is
+Chapter~18's. TRL is the single-GPU route for this objective, with a reward callable that receives
+the completions and the dataset columns and returns one score per completion, and a built-in
+\code{accuracy_reward} in recent releases [32]. verl is the multi-GPU route, with FSDP, FSDP2 or
+Megatron training and vLLM, SGLang or Transformers rollout [33]. The vendor figures that bracket
+them are 5 GB of VRAM for models up to 1.5B parameters, 15 GB up to 17B, and 54.33 GB for Llama 3.1
+8B at 20K context and 8 generations, against 510.8 GB for the vendor's standard baseline [34]. Those
+numbers are quoted as the vendor states them; the point here is that the generation count in a
+group is the knob that turns the memory figure.
+
+\begin{pitfall}
+\begin{itemize}
+\item A checkable reward makes the reward honest, not the comparison: budget mismatch, attempt
+inflation and contamination survive a perfect verifier [18].
+\item An executor that accepts any program that runs is the proxy, not the task. A pass has to be an
+answer you would accept.
+\item At a solve rate of 0.9 about 0.43 of eight-sample groups are flat; the verifier still checks
+and has nothing to say. Plan the prompt mix around the middle of the range.
+\item The ceiling is the verifier's knowledge. Without a perfectly reliable check, early gains
+plateau and may reverse while the training reward climbs [26].
+\end{itemize}
+\end{pitfall}
+
+\begin{takeaway}
+\begin{itemize}
+\item RLVR replaces the learned reward with a program's verdict; the executor in the absolute-zero
+design is the purest case [8].
+\item The contract has four clauses --- deterministic, cheap, hard to game, hidden --- and each
+excludes a different failure.
+\item The family's gaps are measurement gaps: budget mismatch, attempt inflation and contamination,
+which shrink or vanish once budgets and datasets are matched [18].
+\item A verifier stops teaching at the extremes of the skill range, where a group is flat, and at its
+own knowledge ceiling, where gains plateau and may reverse [26].
+\item The toy trainer takes the gradient by hand at ratio one, which is what makes the clip's effect
+visible and the arithmetic checkable.
+\end{itemize}
+\end{takeaway}
+
+\begin{exercises}
+\exercise{ex:09-1}{A team replaces its exact-match verifier with a language-model judge that scores
+each answer out of ten. Which clauses of the contract are now in question, and what check would you
+run on the judge before using it?}
+\exercise{ex:09-2}{A method draws 16 samples per prompt and its baseline draws 4; the reported gap is
+6 points. Using the three confounds of [18], name the one that applies and the one correction that
+would test whether the gap survives.}
+\exercise{ex:09-3}{A four-action policy has probabilities $0.25$ each and the sampled action is 2.
+Give $\partial \log \pi_\theta(a) / \partial z_j$ for $j = 2$ and for $j = 0$, and explain why the
+four components sum to zero.}
+\exercise{ex:09-4}{A prompt has a solve rate of 0.9 under the current policy and the group size is
+eight. What fraction of groups are flat, and what does a step on such a group do?}
+\exercise{ex:09-5}{A run's training reward rises for five rounds and then flattens. What does the
+verifier-reliability analysis predict about the next rounds, and what would you measure to see it
+coming [26]?}
+\exercise{ex:09-6}{You are asked to verify answers to a unit-conversion exercise. Write the check in
+terms of the four clauses, and say what you would hide from the loop.}
+\end{exercises}

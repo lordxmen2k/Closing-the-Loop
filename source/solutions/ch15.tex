@@ -1,0 +1,9 @@
+\solution{ex:15-1}{(a) $b$ wins at the second level: the scores are equal at 0.80 and 1100 characters is the lower cost. (b) $b$ wins at the third level: score and cost are equal, and $b$ is the later entry in the history. (c) the incumbent $a$ stays, because with neither candidate in the history \code{pairwise_prefer} returns \code{a}.}
+
+\solution{ex:15-2}{The history grows with every note that is proposed, including the rejected ones, so counting it would make each new candidate more expensive than the incumbent before any of its text was read. Cost would then measure the loop's own paper trail rather than the rendered prompt, and the second level of \code{pairwise_prefer} would reject revisions for the log they carry.}
+
+\solution{ex:15-3}{Yes. The scores differ (0.74 against 0.70), so the first level decides and \code{pairwise_prefer} returns \code{b} before the cost is compared. The cost tie-break applies only when the scores are equal; a longer prompt that scores higher is still kept.}
+
+\solution{ex:15-4}{\code{keep_best(harness, ["Note one.", "Note two."], runs, score_fn, 3)} raises the \code{ValueError}, because three iterations cannot be served by two lines. Repeating a note would propose the same revision twice, so the second proposal would be scored, rejected or kept on a duplicate of the first, and the trajectory would report two iterations where one was made.}
+
+\solution{ex:15-5}{The 60 per cent is an inference-cost reduction, not an improvement in capability, and it is an upper bound over configurations rather than a mean. The capability result is that a few iterations raised the ceiling of low-reasoning-effort agents above the maximum-reasoning-effort setting on 30 synthetic machine-learning research tasks [16]. Ask for a score on a run set that never entered the loop, at matched budget and at the same effort setting.}

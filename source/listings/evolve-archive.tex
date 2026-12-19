@@ -1,0 +1,24 @@
+\begin{listingpanel}{code/evolve.py  /  lines 171--188}
+\begin{Verbatim}[numbers=left, firstnumber=171, numbersep=6pt,
+  xleftmargin=2.1em, fontsize=\fontsize{7.3}{9.0}\selectfont,
+  breaklines, breakanywhere, breaksymbolleft={}]
+    def insert(self, program: str, score: float,
+               descriptor: tuple[int, int]) -> bool:
+        """Keep the best program per cell; true when the cell was written."""
+        cell = self.clip(descriptor)
+        current = self.store.get(cell)
+        if current is None or score >= current[1]:
+            self.store[cell] = (program, score)
+            return True
+        return False
+
+    def sample_parent(self, rng: random.Random) -> str:
+        """Pick an occupied cell with probability proportional to its score."""
+        if not self.store:
+            raise ValueError("empty archive")
+        cells = sorted(self.store)
+        weights = [max(self.store[c][1], 1e-6) for c in cells]
+        cell = rng.choices(cells, weights=weights, k=1)[0]
+        return self.store[cell][0]
+\end{Verbatim}
+\end{listingpanel}

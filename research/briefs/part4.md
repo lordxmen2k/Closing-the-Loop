@@ -25,8 +25,7 @@ typing code.
 figures kept as quoted: 5 GB VRAM for models up to 1.5B, 15 GB up to 17B, Llama 3.1 8B at 20K context and
 8 generations at 54.33 GB against 510.8 GB in the standard baseline [34]; FSDP, FSDP2 or Megatron with vLLM,
 SGLang or Transformers rollout [33]; two A100 or H100 GPUs for SEAL [14]; a 3B model with ZeRO-3 and vLLM
-for the OpenSIR recipe [6]; R-Zero's 4B base [7]. `\part{Operations, Compute, and Limits}` goes in this file.
-Place `fig_hardware_envelope`.
+for the OpenSIR recipe [6]; R-Zero's 4B base [7]. Place `fig_hardware_envelope`.
 
 **ch19 "Budgets, Telemetry, and the Cost of Knowing"** — compute accounting, diversity and duplication
 telemetry, verifier agreement with a hidden anchor; the evaluation budget as a first-class cost (RSI-Exam:

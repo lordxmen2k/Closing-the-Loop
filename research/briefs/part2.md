@@ -24,7 +24,7 @@ typing code.
 
 **ch07 "Filter, Then Fine-Tune"** — STaR [11] and ReST-EM [12]: sample candidates, verify, deduplicate,
 fine-tune, evaluate; the cost shape (samples × prompts per round plus the fine-tune) and why parameter-efficient
-tuning keeps rounds short. `\part{Loops That Change the Weights}` goes in this file. Walk `code/bootstrap.py`.
+tuning keeps rounds short. Walk `code/bootstrap.py`.
 Listings `bootstrap-round`, `bootstrap-dedup`. Place `fig_finetune_round`.
 
 **ch08 "Group-Relative Policy Optimization"** — from PPO to GRPO: a group of generations per prompt, the group

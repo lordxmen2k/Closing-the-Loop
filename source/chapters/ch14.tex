@@ -1,0 +1,190 @@
+\chapter{The Evaluator Is the Product}
+\label{ch:14}
+\chapterlead{This chapter writes the scorer that decides a search: a length cap, a compile check, a child interpreter with a restricted namespace and a timeout, and a score that counts the cases a program got right. It then turns the evaluator on itself, because a scorer that has never rejected a known-wrong program is a hypothesis.}
+
+\section{The scorer is the deliverable}
+
+In every loop in this book the scoring rule is the binding constraint, and in this family the constraint
+is a literal piece of code: the evaluator is a program the practitioner writes, and the archive of the
+last chapter can be no better than what that program can tell apart. AlphaEvolve scores each candidate
+with one or more evaluators before the evolutionary loop keeps it [15]. OpenEvolve feeds the evaluator's
+output back to the model that proposes the next edit, so the evaluator is not only a filter but the
+search's only report of why a candidate failed [21]. ShinkaEvolve's three mechanisms are stated as
+sample-efficiency devices, and the unit being made efficient is the evaluation [22]. A dependence that
+strong is a design instruction: build the evaluator first, as Part~I built the harness.
+
+The job is short to state. An evaluator \idx{evaluator} takes a candidate program and a table of test
+cases and returns a score in $[0,1]$ with a flag saying whether the candidate could be judged at all.
+It should be deterministic, cheap, because the search spends most of its budget on it, and it must
+refuse: most mutated candidates are not worth scoring, and scoring them is paying for noise.
+
+\section{What an evaluator has to refuse}
+
+Six refusals separate a scorer from a script that calls \code{eval}. \tabref{tab:14-refusals} lists
+them against the damage each would do and the line of \code{code/evolve.py} that implements it. Three
+are about the text of the candidate and can be enforced before any of it runs; three are about
+behaviour and can only be enforced while it runs.
+
+\begin{table}[H]
+\centering
+\caption{What the evaluator must refuse, what would happen if it did not, and how the
+evaluator refuses it.}
+\label{tab:14-refusals}
+\begingroup\small\hyphenpenalty=10000
+\begin{tabularx}{\textwidth}{@{}P{1.15in} P{1.5in} P{1.5in}@{}}
+\toprule
+\textbf{Must refuse} & \textbf{Damage if it does not} & \textbf{How the code refuses it} \\
+\midrule
+A program over the length cap & an expression nobody can read, priced at one evaluation & \code{max_len} 200, verdict \code{too long} \\
+A program that does not parse & a child process spent on a typo & \code{compile} first, the syntax message returned \\
+A program that does not finish & the evaluator held for the length of the run & child timeout, \code{1.0} second by default \\
+A program that reaches for the host & imported modules, files and processes inside your machine & four names in the child's builtins; the error is recorded \\
+A program that raises on a case & a crash counted as a case answered & per-case \code{try}, error name kept, no hit \\
+A child that dies otherwise & an unexplained zero & return-code check, verdict \code{child failed} \\
+\bottomrule
+\end{tabularx}
+\endgroup
+\end{table}
+
+\section{The evaluator, line by line}
+
+\listing{evolve-evaluator}
+
+The listing is worth reading in the order it runs, because that order is the cost model. The default
+name, \code{evaluate}, reads a program, a sequence of cases, a timeout of 1.0 second and a cap of 200
+characters. The first two statements are refusals that need nothing but the string: a candidate longer
+than the cap returns immediately with a score of 0.0, a flag of false and the message \code{too long};
+a candidate that does not compile returns the same way with the syntax message. Both are cheap, both run before any child process exists.
+
+What remains is a valid expression, so the function builds a payload --- the program and the cases,
+serialised as JSON --- and starts a child interpreter with \code{sys.executable}, the \code{-I} flag and
+the \code{-c} flag, feeding the payload on standard input. The \code{-I} makes the child isolated: no user site directory, no environment variables on the
+import path, and the current directory not on the path, so a candidate cannot reach a module lying next
+to it. The call carries
+a timeout \idx{timeout}, and a \code{TimeoutExpired} becomes a verdict of \code{timeout}; a non-zero return code
+becomes \code{child failed}. Only then does the function read the child's JSON.
+
+The last block is the scoring rule \idx{scoring rule}, and it is deliberately dull. Each row the child printed either is a
+dictionary, meaning that case raised and the dictionary carries the exception's name, or is a number,
+which is counted as a hit when it is within $10^{-9}$ of the expected value. The score is the number of
+hits over the number of cases; the error field is the sorted set of exception names joined with commas. Nothing in the block is clever; the tolerance is the only parameter to change with care: $10^{-9}$ accepts a program that is right to nine decimal
+places and refuses one that is wrong at the seventh.
+
+\section{The child, and what a namespace is not}
+
+The child is a short program kept as a string, and four names are all it is allowed: \code{abs},
+\code{min}, \code{max} and \code{round}. Each case is evaluated with a fresh environment built from its
+inputs, and any exception is turned into a dictionary of its type name rather than ending the child. A program that asks for a name
+outside those four --- \code{__import__("time").sleep(5)} is the selftest's specimen --- raises, is
+recorded, and scores nothing.
+
+That is a guard against accident, and the chapter should say so plainly. A dictionary in the builtins
+slot is not a security boundary: a determined expression can walk through attribute access to reach
+things the author did not intend. The colloquial name for this arrangement is a sandbox \idx{sandbox},
+and the honest version for a search that lets a language model write the code is a container.
+AlphaEvolve's public repository does exactly that, executing LLM-generated code inside Docker [15]. Treat the child as protection from a crashing candidate and a
+runaway loop; reach for a container the moment the candidates are written by a model.
+
+\section{Scoring the scorer}
+
+An evaluator that has never rejected anything has not been tested. The selftest in \code{code/evolve.py}
+is the smallest useful audit: every check in it corresponds to a way an evaluator can be wrong
+(\tabref{tab:14-selftest}). A correct program at 1.0 and a wrong one at 0.0 are the anchor audit of Part~I applied to a scorer: a
+program whose correctness the author knows is a known-wrong answer the evaluator cannot know is wrong.
+The other checks hold the evaluator to the refusals of \tabref{tab:14-refusals} --- a cap that refuses
+rather than truncates, a crash that is scored and diagnosed, a hostile candidate that does not hang.
+
+\begin{table}[H]
+\centering
+\caption{What the selftest checks about the evaluator, and the failure each check would catch.}
+\label{tab:14-selftest}
+\begingroup\small\hyphenpenalty=10000
+\begin{tabularx}{\textwidth}{@{}P{1.65in} P{2.5in}@{}}
+\toprule
+\textbf{Check} & \textbf{Failure it catches} \\
+\midrule
+A correct program at 1.0, a wrong one at 0.0 & an evaluator that accepts anything, or rejects anything \\
+An over-long program judged with a false flag & a cap that truncates instead of refusing \\
+\code{1/0} scored 0.0 with its error name & a crash reported as a score with no diagnosis \\
+An import attempt at 0.0 and under 2.5 s & a namespace that lets a candidate hang the evaluator \\
+\bottomrule
+\end{tabularx}
+\endgroup
+\end{table}
+
+Two of those checks deserve a comment. The first is that \code{ok} does not mean the program is
+correct. A program that raises on every case returns a score of 0.0 with \code{ok} true and the
+exception name in the error field, because the evaluator ran and produced a verdict; a program that
+timed out returns 0.0 with \code{ok} false, because it did not. The score treats both as zero, which is
+harmless for ranking; the error field is what tells a bad search from a broken evaluator. The second is
+that the hostile check asserts the outcome --- a zero score and no hang --- rather than the mechanism,
+so it survives a move to a container.
+
+\section{What a table of cases can and cannot see}
+
+A six-case table is a six-step instrument. In \code{code/evolve.py} the target is \code{a*b+a} and the
+table holds six input pairs with their expected values, so the score can take only the values 0, 1/6,
+2/6 and so on up to 1: a program that gets five cases right looks exactly as good as any other program that gets five right. That is not an argument against small tables, which are cheap and readable, but for saying what the
+instrument resolves, as Part~I said what fifty items resolve.
+
+The more serious limit is that the table is also the target. A candidate that returns 3, 3, 8, 24, 15
+and 0 for the six inputs, by a chain of conditionals, scores 1.0 without containing a multiplication
+at all; the evaluator has no way to tell a formula from a lookup, because every question it asks is one
+of the questions the lookup can memorise. The remedy is the one the harness already implements: a held-out table \idx{held-out table} of cases
+the search never scores against, drawn from the same distribution and scored once. The toy ships no such table, and a reader who adopts it should add one before believing the
+score of an archived program.
+
+\section{When the scorer is a model}
+
+The same discipline applies when the evaluator is another model rather than a test, with a weaker
+guarantee. A reference-free judge asked to score a candidate tends to rate
+plausibility rather than correctness: in one
+study the judge's pass rate rose from 0.72 to 0.94 while true accuracy stayed at 0.20, and a strict
+three-judge ensemble still accepted 55 per cent of the errors [9]. Committing to an answer first decided the outcome: the false-positive rate fell
+from 0.719 to 0.012 [9]. A test-based evaluator escapes that failure because
+correctness is decidable on the table, and it does not escape the ceiling: under verifier-guided
+retraining the gains plateau and may reverse unless the verifier is perfectly reliable [26].
+
+\section{The product}
+
+Of all the parts of a loop in this family, the evaluator is the one that carries over. Models are
+replaced and archives rebuilt; the evaluator is the statement of what counts as an improvement, and the
+only part a reader cannot take on trust from a paper. The two results in this part make the point by
+being checkable: 48 scalar multiplications for two 4×4 complex-valued matrices means something because a
+reader can multiply the matrices [15], and a circle-packing program found with 150 samples means
+something because the packing can be measured [22]. Write the scorer first, score the scorer, and hold out the cases that would let a lookup pass.
+
+\begin{takeaway}
+\begin{itemize}
+\item The evaluator is code you wrote, so the search optimises your tests and not your intention. Build
+it before the search, as Part~I built the harness.
+\item Refuse in cost order: length cap, compile check, then a child interpreter with a restricted
+namespace and a timeout. The cap and the parse cost nothing; the child costs a process.
+\item \code{ok} is not correctness. A crash on every case scores 0.0 with \code{ok} true and the
+exception name in the error field; a timeout scores 0.0 with \code{ok} false.
+\item Score the scorer: a known-correct program at 1.0, a known-wrong one at 0.0, an over-long one
+refused with a false flag, a hostile one at 0.0 without a hang.
+\item Six cases give a six-step score and cannot tell a formula from a lookup. A held-out table is
+what turns a training score into a measurement.
+\item When the scorer is a model, audit it against answers it cannot know are wrong, and commit to an
+answer first [9]; its ceiling still bounds the loop [26].
+\end{itemize}
+\end{takeaway}
+
+\begin{exercises}
+\exercise{ex:14-1}{An evaluator returns a score of 0.0, \code{ok} true and \code{ZeroDivisionError} in
+the error field. Say what happened to the candidate, and what a search that reads only the score would
+conclude.}
+\exercise{ex:14-2}{Put the three refusals that can be applied before the child runs in the order
+\code{evaluate} applies them, and say what each costs.}
+\exercise{ex:14-3}{A program returns 24.0000000005 where 24.0 is expected, and 24.00000002 on another
+case. Which of the two counts as a hit, and by what margin?}
+\exercise{ex:14-4}{Describe the lookup that scores 1.0 on the six target cases without multiplying
+anything, and name the change to the evaluator that defeats it.}
+\exercise{ex:14-5}{You replace the restricted namespace with a container. Which selftest check still
+applies unchanged, and what would the refusals table say differently about a candidate that reaches for
+the host?}
+\exercise{ex:14-6}{A colleague raises the child timeout from 1.0 second to 60 seconds so that slower
+candidates get their chance. State the cost of that change for a search of 150 samples [22] and what
+it does to the guarantee the timeout provides.}
+\end{exercises}

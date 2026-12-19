@@ -1,0 +1,184 @@
+\chapter{Self-Play from Zero Data}
+\label{ch:10}
+\chapterlead{The loop that needs no seed dataset puts three jobs inside one model: write the question, answer it, and check the answer. This chapter sets out the four designs that do it, the two filters that decide whether the questions are worth asking, and the finding that the filters are the whole difference.}
+
+\section{Three jobs and one model}
+
+A self-play \idx{self-play} loop removes the last external input of an improvement loop. The filter
+and fine-tune loop of the previous chapters needs a pool of problems; the group-relative loop needs
+prompts and a verifier; a zero-data design generates the problems as well, and scores them with a
+check that is either an exact-value comparison or an executor. Three roles are needed to do that,
+and the designs that work put all three in one model. A \idx{questioner} writes a question, with the
+reference answer it expects; a responder \idx{responder} answers it; a verifier \idx{verifier} says
+whether the answer is the reference. SPELL is the clearest statement of the arrangement: a questioner
+that writes questions from raw documents together with reference answers, a responder that answers
+from the documents, and a verifier that judges semantic equivalence, trained cyclically with
+reinforcement learning [5].
+
+The three roles are three short functions in \code{code/selfplay.py}.
+
+\listing{selfplay-roles}
+
+The questioner takes a difficulty and writes a sum with that many terms, together with its gold
+value. The responder takes the question and a skill table and answers correctly with the probability
+the table gives for that difficulty, otherwise returning a near miss. The verifier compares the
+candidate with the exact value. That is the whole toy world: no documents, no embedding model, no
+reinforcement-learning stack, and the same three roles the large systems use. \figref{fig:selfplay-roles}
+draws the loop with the question travelling from the questioner to the responder through a novelty
+gate, the answer travelling to the verifier, and the right-or-wrong verdict returning to the start.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_selfplay_roles.pdf}
+\caption{The three roles of a zero-data loop: a questioner writes a question at a target difficulty,
+a responder answers it through a novelty gate, and a verifier returns the right-or-wrong verdict
+that is the only reward. The dashed return is the round: the verdict updates the pair that wrote
+the next question.}
+\label{fig:selfplay-roles}
+\end{figure}
+
+\section{The four designs and what they report}
+
+\tabref{tab:10-systems} sets the four designs side by side. They differ in the roles they assign
+and in the filter that keeps generated questions useful; they agree that question generation is not
+the hard part, and that filtering the generated questions for learnability and novelty is [5][6][7][8].
+
+\begin{table}[H]
+\centering
+\caption{Four zero-data self-play designs: the roles each assigns, the way each keeps difficulty
+and novelty, and the result each reports. Reported figures are quoted as the record gives them.}
+\label{tab:10-systems}
+\begingroup\small\hyphenpenalty=10000
+\begin{tabularx}{\textwidth}{@{}P{0.72in} P{0.98in} P{1.1in} P{1.15in}@{}}
+\toprule
+\textbf{Design} & \textbf{Roles} & \textbf{Difficulty and novelty} & \textbf{Reported result} \\
+\midrule
+SPELL [5] & questioner, responder, verifier in one model & document-length curriculum; difficulty-adaptive reward & 7.6-point gain in pass@8 on Qwen3-30B-A3B-Thinking, six long-context benchmarks \\
+OpenSIR [6] & teacher and student, one seed problem & target solve-rate band; diversity reward and familiarity penalty & 3.6 points for instruction models and 3.1 for reasoning models, seven maths benchmarks \\
+R-Zero [7] & challenger and solver, co-evolving & challenger proposes near the solver's edge & $+6.49$ maths and $+7.54$ general reasoning on Qwen3-4B-Base \\
+Absolute Zero [8] & one model proposes and solves & a code executor validates task and answer & state of the art on coding and mathematical reasoning with no external data \\
+\bottomrule
+\end{tabularx}
+\endgroup
+\end{table}
+
+Read the rows as variations on one constraint: the questions must be questions the model can learn
+from. SPELL's curriculum lengthens the documents so the task gets harder by increments and a
+difficulty-adaptive reward keeps questions at the model's frontier [5]. OpenSIR filters to a target
+solve-rate band and adds a diversity reward that pushes generated problems toward unfamiliar
+concepts [6]. R-Zero splits the model into a challenger that proposes tasks near the solver's current
+edge and a solver that attempts them, and lets the pair co-evolve a curriculum [7]. Absolute Zero
+uses a code executor as both task validator and answer verifier [8]. The numbers in the last column
+belong to those runs and those benchmarks; the mechanism to copy is the filter, not the figure.
+
+\section{Calibrating difficulty by solve rate}
+
+The first filter asks a single question about a generated question: could the model learn from it?
+In the toy module the answer is a row of labels around a target solve rate.
+
+\listing{selfplay-calibrate}
+
+The function takes a table of solve rates by difficulty, picks the difficulty nearest a target
+solve rate, and labels the result \code{"kept"} if the rate is inside a band around the target,
+\code{"too easy"} above it and \code{"too hard"} below it. The target in the code is 0.5 and the
+band is 0.2, so a solve rate between 0.3 and 0.7 is kept. The choice is not a matter of taste: it is
+the same arithmetic that the previous chapter found in the group advantage. A question the model
+answers correctly with probability near one produces a group in which every sample passes, the
+spread is zero, the advantages are zeros, and the question teaches nothing; a question at the other
+extreme does the same in reverse. The frontier is where a group has both passes and failures, and
+the frontier is what a solve-rate band selects.
+
+The four systems express the same band in their own units. OpenSIR generates an initial problem pool
+filtered to a target solve-rate range [6]; R-Zero trains the challenger to propose tasks near the
+solver's edge, which is a band with a moving centre [7]; SPELL's difficulty-adaptive reward keeps
+questions at the model's frontier and its curriculum lengthens the documents that the questions are
+written from [5]. A practitioner building on the toy code should read \code{calibrate} as the shape
+to copy and the two thresholds as the first thing to tune.
+
+\section{Novelty: the filter that separates the family}
+
+The second filter is the one that separates a working self-play loop from a loop that goes round
+in place. The novelty filter below keeps only questions whose greatest token overlap with anything
+already seen is below a threshold; the overlap is the Jaccard index of the two token sets, and the
+threshold in the code is 0.8.
+
+\listing{selfplay-novelty}
+
+The function does not modify the pool it compares against, so a caller filters a batch entry by
+entry and can record the rejection count separately. The module also computes a duplicate fraction
+for a pool, which is the metric to put in a run log: the fraction of a pool that repeats an earlier
+question under the same threshold. The selftest asserts what a reader should expect: without the
+novelty filter the pool saturates --- the duplicate fraction of a novelty-free run ends above that
+of a filtered run, and the filtered run rejects repeats --- and with filtering the pool keeps no
+duplicates. Those are assertions about the toy loop; the evidence they match is the published
+finding.
+
+The finding is the most useful sentence in this chapter. OpenSIR's authors report that several prior
+self-play baselines yielded marginal or negative gains on already post-trained models, because the
+problems they generated clustered around familiar concepts [6]. The models were not failing to
+answer the questions; they were succeeding on questions too like those that produced them, and the
+loop was measuring that familiarity as progress. The remedy is the diversity reward that pushes
+generated problems toward unfamiliar concepts and the penalty for familiarity that goes with it [6].
+A loop without novelty filtering is therefore not a weaker version of the family. On a model that
+has already been post-trained, it is a loop whose reported gain may be zero or negative.
+
+\section{What the loop costs, and what to watch}
+
+The family's price is in generation and in filtering rather than in supervision. Every round needs
+questions written, several attempts at each to estimate a solve rate, and an update over the
+attempts. The released configurations show the scale: OpenSIR's recipe is Llama-3.2-3B-Instruct with
+ZeRO-3 and vLLM, plus an embedding model for novelty [6]; R-Zero reports experiments on
+Qwen3-4B-Base [7]; SPELL trains its three roles on a multi-GPU verl trainer [5][33]. A practitioner
+who expects the zero-data loop to be the cheap one has read the name and not the table.
+
+Two monitors belong beside any self-play run, and neither is the training reward. The first is the
+solve rate of the questions actually generated each round, against the band: if the band is drifting
+or the rejection rate is rising, the questioner is running out of usable territory. The second is
+the novelty of the pool, as a duplicate fraction or an embedding distance from the questions already
+seen. A run whose training reward climbs while its pool's duplicate fraction climbs is a run in
+which the questions got easier, not in which the model got better, and the two are indistinguishable
+if only the reward is logged.
+
+\begin{pitfall}
+\begin{itemize}
+\item A question that is all-pass or all-fail is a flat group: its advantages are zeros, and the
+round spends generation on a question it cannot learn from.
+\item Without novelty and calibration, prior self-play gave marginal or negative gains on
+post-trained models because the generated problems clustered around familiar concepts [6].
+\item Question generation is not the hard part. Filtering the generated questions for learnability
+and novelty is [5][6][7][8].
+\item The zero-data loop is not the cheap one: it generates, estimates solve rates, filters for
+novelty and then trains three roles [5][6][7].
+\end{itemize}
+\end{pitfall}
+
+\begin{takeaway}
+\begin{itemize}
+\item Three roles in one model --- questioner, responder, verifier --- remove the seed dataset, and
+all four designs of this chapter use them [5][6][7][8].
+\item Calibrate difficulty by solve rate, with a band around the middle of the skill range where a
+group has both passes and failures.
+\item Filter for novelty against everything already seen, and log the duplicate fraction beside the
+reward; without novelty filtering, gains on a post-trained model can be marginal or negative [6].
+\item The verifier may be an exact-value comparison or a code executor [8]; the filter decides
+whether its verdict is worth collecting.
+\item Monitor the solve rate of the generated questions and the novelty of the pool, not only the
+reward.
+\end{itemize}
+\end{takeaway}
+
+\begin{exercises}
+\exercise{ex:10-1}{Name the three roles of a zero-data loop and say what each one contributes that
+the filter-and-finetune loop of Part~II had to be given.}
+\exercise{ex:10-2}{A calibration table gives solve rates 0.95, 0.62 and 0.30 at difficulties 1, 2 and
+3. With a target of 0.5 and a band of 0.2, which difficulty is picked, with what status, and what
+status would difficulty 1 have received if picked?}
+\exercise{ex:10-3}{Two questions have token sets $\{1,2,3,4\}$ and $\{1,2,3\}$. Give their Jaccard
+index and say whether the second is rejected at a threshold of 0.8.}
+\exercise{ex:10-4}{A self-play run reports that its training reward rose over ten rounds. What
+second measurement would you ask for, and what would it mean if it also rose [6]?}
+\exercise{ex:10-5}{A model is already post-trained when the self-play loop starts. Why can the first
+rounds give a negative gain, and which single change addresses it [6]?}
+\exercise{ex:10-6}{R-Zero has no explicit solve-rate band in its description. How does the
+challenger-solver split stand in for one [7]?}
+\end{exercises}

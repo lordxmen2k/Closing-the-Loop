@@ -42,3 +42,18 @@ primer. The design and the cover were remade for this title:
   redrawn takeaway, run-it, pitfall and going-deeper boxes. Nothing of the earlier cream/Cochineal design
   or the dark Outfit design remains.
 - The cream "field manual" direction recorded above is superseded and kept only as history.
+
+## 19 December 2026 — the book filled out
+
+The interior that was a 42-page pamphlet is now 220 pages of book: 22 chapters in four parts, 43,705
+words of chapter prose, 12 numbered figures, three tables per part and more, 26 code listings
+extracted from `code/`, 22 solution files, a glossary extended with nine new terms, and an index of
+about eighty entries. Six more code modules were written to sit beside `harness.py` and each has its
+own selftest and tests ---- `bootstrap.py`, `grpo.py`, `selfplay.py`, `evolve.py`, `revise.py`,
+`telemetry.py`. The seven schematic figures were drawn in TikZ on the cobalt palette; the computed
+figures were retuned to the same palette.
+
+Numbers were checked where they were new: the RSI-Exam 1.0 page was fetched on 19 December 2026 and
+records 80 tasks (35 public, 45 private), 19 systems, 1,520 rollouts of up to 12 hours, a scale from
+starter 0 to reference 60 and ceiling 100, with the best system at 48.7 and the second at 47.2 [17].
+That row of `research/sources.tsv` now says so, and `fig_rsi_ceiling` draws it.

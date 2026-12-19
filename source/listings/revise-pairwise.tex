@@ -1,0 +1,21 @@
+\begin{listingpanel}{code/revise.py  /  lines 133--147}
+\begin{Verbatim}[numbers=left, firstnumber=133, numbersep=6pt,
+  xleftmargin=2.1em, fontsize=\fontsize{7.3}{9.0}\selectfont,
+  breaklines, breakanywhere, breaksymbolleft={}]
+def pairwise_prefer(a: Candidate, b: Candidate, history: Sequence) -> str:
+    """Return "a" or "b" for two (harness, score, cost) candidates.
+
+    A higher score wins; a tie goes to the lower cost (the shorter
+    prompt); a remaining tie goes to whichever candidate appears later
+    in history.  If neither is in history, the incumbent a stays.
+    """
+    if a[1] != b[1]:
+        return "a" if a[1] > b[1] else "b"
+    if a[2] != b[2]:
+        return "a" if a[2] < b[2] else "b"
+    ia, ib = _history_index(a, history), _history_index(b, history)
+    if ia < 0 and ib < 0:
+        return "a"
+    return "b" if ib > ia else "a"
+\end{Verbatim}
+\end{listingpanel}

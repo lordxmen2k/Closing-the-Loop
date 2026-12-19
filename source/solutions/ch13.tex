@@ -1,0 +1,9 @@
+\solution{ex:13-1}{The descriptor has four possible values in each coordinate (0, 1, 2, 3), so the grid has $4\times 4 = 16$ cells, and \code{insert} writes at most one program per cell. A grid keyed by the score would rank candidates on the objective itself rather than distinguish them: every cell would hold the best of its band and the archive would reduce to the single winner, which is the leaderboard it was meant to replace.}
+
+\solution{ex:13-2}{Weights are 0.2, 0.5 and 0.9, summing to 1.6. The 0.9 cell is drawn with probability $0.9/1.6 = 0.5625$, about 56 per cent; the 0.2 cell with $0.2/1.6 = 0.125$. The check is that the three probabilities sum to 1.}
+
+\solution{ex:13-3}{Two of the six entries are \code{duplicate}, so a duplication edit has probability $2/6 = 1/3$. A result longer than 80 characters is not truncated: \code{mutate} returns the parent unchanged, so an over-long edit is simply a round that proposes nothing new.}
+
+\solution{ex:13-4}{Uniform sampling buys a floor on exploration: a cell that has scored zero is as likely to be drawn as the best one, so a single early evaluation cannot starve a region. It costs search efficiency, because a cell holding a better program gets no more attempts than a cell holding a poor one. The score-weighted rule favours the cells with the highest archived scores, which is the best program and its neighbours in the grid.}
+
+\solution{ex:13-5}{A sample is one candidate program proposed and scored by the evaluator, so 150 samples is 150 evaluations. Ask for how many candidates the comparison search scored. Without that number the comparison is at unmatched budget, which is one of the confounds the position paper names [18].}

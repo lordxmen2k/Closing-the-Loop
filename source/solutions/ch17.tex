@@ -1,0 +1,9 @@
+\solution{ex:17-1}{(a) no write and \code{False}: 0.58 is below the incumbent's 0.62. (b) written and \code{True}, because the test is score at least the incumbent and the two are equal; the newer program takes the cell. (c) written and \code{True}: 0.66 replaces 0.62.}
+
+\solution{ex:17-2}{The weights are the scores, so the probabilities are $0.2/2.0 = 0.1$, $0.6/2.0 = 0.3$ and $1.2/2.0 = 0.6$. The floor replaces a non-positive score with $10^{-6}$ so that a zero-score cell can still be drawn and every weight stays positive; without it a zero-score cell would have probability zero and its program could never be a parent.}
+
+\solution{ex:17-3}{Every program falls in the same cell, so the grid holds exactly one occupant --- the highest-scoring program seen --- and \code{insert} replaces it whenever a better score arrives. The archive becomes a leaderboard: the different-but-worse representatives are discarded at insertion, so what is lost is the preservation of alternatives the current scorer undervalues.}
+
+\solution{ex:17-4}{It establishes sample efficiency for that search on that problem: a state-of-the-art circle-packing solution from 150 samples [22]. It does not establish that 150 samples suffices for other problems, or that the result beats another method run at the same budget. Record the evaluation budget, the number of candidates evaluated, and the score on a held-out set of instances.}
+
+\solution{ex:17-5}{It insures against the scorer being wrong about some region of the space: unless the verifier is perfectly reliable, gains plateau and may reverse [26], and a grid keeps a representative of the region a single-best archive would discard. The premium is the evaluations spent on cells that never win. Measure occupancy against the distribution of sampled parents: if the unused cells never improve and never become parents, the premium is being paid for storage.}

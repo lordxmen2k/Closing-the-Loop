@@ -1,0 +1,98 @@
+\chapter{The Hardware Envelope}
+\label{ch:18}
+\chapterlead{Every loop family is a bill payable in GPUs, wall-clock time and API calls. This chapter sets the families against what they require, reads a vendor's VRAM table without rounding it up, and sets the order in which a small team should buy the loop its machine can carry.}
+
+\section{Start from the machine}
+
+The literature describes each family from the method outward; the record's own summary of compute takes the other direction. Because the families differ in where the update lands, their hardware requirements span a laptop with an API key to a multi-node cluster, and the choice of loop should start from the hardware actually available. The same summary sets a practical order of adoption for a small team. Harness revision first, because it costs inference only, with up to 60 per cent lower inference cost reported after a few iterations [16]. Then API-based evolutionary search, because the evaluator is the one new artefact it needs [21]. Then group-relative policy optimisation\idx{group-relative policy optimisation} on a 3B to 8B open model on a single 24GB or 48GB GPU [34]. And only then multi-GPU reinforcement learning [33], or weight-level self-editing [14].
+
+Read the rest of this chapter as the arithmetic behind that sentence. It is not a ranking of the families by promise; it is a statement of what each will ask of the machine before it produces a number a reader can defend.
+
+\section{The vendor table, quoted}
+
+The only figures in the record that put a VRAM cost on a loop come from a vendor's guide, and they should be read as a table of what the vendor measured, not as a promise [34]. Quoted as quoted: 5 GB of VRAM \idx{VRAM} for models up to 1.5B parameters; 15 GB for models up to 17B; 54.33 GB for Llama 3.1 8B at 20K context and 8 generations; and 510.8 GB for the same model under the vendor's standard baseline [34]. \figref{fig:hardware-envelope} draws the four on a logarithmic axis.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_hardware_envelope.pdf}
+\caption{Four VRAM figures from the vendor's table on a log scale: 5 GB for models up to
+1.5B parameters, 15 GB up to 17B, 54.33 GB for Llama 3.1 8B at 20K context and 8
+generations, and 510.8 GB for the same model under the vendor's standard baseline [34].
+The bar for 510.8 GB is the vendor's own baseline, not a lower bound.}
+\label{fig:hardware-envelope}
+\end{figure}
+
+Two properties of those numbers decide how far they should be carried. The first is that they are not the same measurement: the 54.33 GB figure names a context length and a generation count, and the 5 GB and 15 GB figures do not. A memory figure without its context length and its number of generations is not a requirement for a run; it is a requirement for whatever configuration the author had on the page. The second is that the comparison between 54.33 GB and 510.8 GB is a comparison against the vendor's own baseline. The smaller figure is a little over a tenth of the larger --- the ratio is arithmetic on the quoted row, not a new finding --- and the saving is real, but what it shows is that one method in one table used less memory than a second method in the same table. It does not say that any 8B model at 20K context needs the smaller figure on a machine of the reader's own.
+
+\section{What each family requires}
+
+\tabref{tab:18-envelope} sets the families of this book against the requirement each one states, in the words the record uses. Read it as an envelope: the hull around the runs the book teaches, not a shopping list.
+
+\begin{table}[H]
+\centering
+\caption{The loop families against what each requires, with the documented figures kept as
+quoted. Where the record gives a model size and a serving arrangement rather than a memory
+figure, the cell says so.}
+\label{tab:18-envelope}
+\begingroup\small\hyphenpenalty=10000
+\begin{tabularx}{\textwidth}{@{}P{0.95in} P{1.55in} P{1.55in}@{}}
+\toprule
+\textbf{Family} & \textbf{What it requires} & \textbf{Documented figure} \\
+\midrule
+GRPO or RLVR, 1.5B to 17B & one GPU & 5 GB up to 1.5B; 15 GB up to 17B; 54.33 GB for Llama 3.1 8B at 20K context and 8 generations [34] \\
+Distributed RL, 30B and above & a multi-GPU node or nodes & FSDP, FSDP2 or Megatron training with vLLM, SGLang or Transformers rollout [33] \\
+Filter and fine-tune & one GPU; a sampling pass plus a fine-tune per round & samples per prompt times prompts per round, plus the fine-tune [12] \\
+Self-play RL & a GPU node with a generation server & OpenSIR uses ZeRO-3 and vLLM on a 3B model [6]; R-Zero a 4B base [7] \\
+Weight-level self-editing & two A100 or H100 GPUs per the repository & every reward step includes a fine-tune [14] \\
+Program search & API access plus an evaluator & a circle-packing solution from 150 samples [22] \\
+Harness revision & inference only & up to 60 per cent lower inference cost reported [16] \\
+\bottomrule
+\end{tabularx}
+\endgroup
+\end{table}
+
+Read down the third column and the pattern is that the requirement grows with what the update touches. A harness revision and an evolutionary search\idx{evolutionary search} hold nothing the machine keeps for long: both are inference, and in the search the only new artefact is an evaluator the reader writes [21][22]. A filter-and-finetune round\idx{filter and fine-tune} holds a sampling pass and a fine-tune, and its cost is quoted in the record in the form samples per prompt times prompts per round, plus the fine-tune, with parameter-efficient tuning offered as what keeps a round short [12]. A group-relative run holds several generations per prompt on top of the training job, and it is the generation count that the 54.33 GB figure is quoted at. A weight-level self-edit holds a fine-tune inside every reward step [14].
+
+\section{Rollouts are the line item that arrives last}
+
+The distributed post-training stack names the arrangement a larger run actually takes: FSDP, FSDP2 or Megatron training with vLLM, SGLang or Transformers rollout, and multi-GPU LoRA RL support [33]. The point to take from that sentence is not a product list but a shape. Training and generation are separate jobs, and the rollout engine is the job that the group baseline makes unavoidable. The advantage of a sample in a group-relative update is measured against the mean reward of the group it was drawn with, so a prompt is answered several times before anything trains on the answers.
+
+That shape is what turns a comfortable memory figure into a plan. The 54.33 GB row is quoted at 8 generations and 20K context [34]; both are knobs a reader will turn, and the one that feels like a detail when the plan is written is the one that moves memory most. Self-play is the same shape with more parts: SPELL puts three roles inside one model, with a curriculum that lengthens the documents, built on verl and on that same rollout stack [5][33]. A reader who expects a self-play loop to fit the single-GPU envelope of a filter-and-finetune round has read one row of the table and not the others.
+
+\section{The families that need a second GPU}
+
+Two families do not fit the single-GPU picture. The OpenSIR recipe is a GRPO self-play pipeline with ZeRO-3 and vLLM on a 3B model, with an embedding model kept to score the novelty of what it generates [6]. R-Zero runs its challenger and solver pair from a 4B base [7]. Absolute Zero reaches for a code executor as its reward [8]. In those designs the generation server is a second process on the node, not a free side effect of the training job, and the node has to hold both.
+
+The weight-level family is the expensive one per round. SEAL has a model emit a self-edit, applies the edit as a supervised fine-tune, and rewards the edit with the downstream performance of the updated model; every reward evaluation therefore includes a fine-tune [14]. The repository states that all its experiments ran on two A100 or H100 GPUs [14]. That is the shape to plan against: for the same number of scored candidates, this family carries a training run per candidate where the others carry one training run per round. It is also the family the warning in the chapter on synthetic data bites hardest on, because repeated self-consumption without an external check degrades diversity [26].
+
+\section{The charge the machine makes}
+
+Whatever the family, the machine's limit is written in two places: memory and time. The second is the one this book asks the reader to record in the ledger, and the \code{Budget} class in the harness of Part~I is the object that does it.
+
+\listing{harness-budget}
+
+The class is as small as an honest budget is. A cap is set before the run in samples; every scored sample is charged to it; a charge that would pass the cap raises instead of truncating quietly, so the round that would overspend is refused while it can still be rewritten; and the remainder is a property a round can read before it starts sampling. Nothing in the class converts samples into seconds or tokens. That is deliberate, and it is where the hardware envelope comes back in: a round priced in samples only becomes a plan when the samples are multiplied by the generations each one costs and the seconds each generation takes, which is the telemetry of the next chapter.
+
+The same refusal is what makes a hardware claim testable. The record notes that few studies report compute-matched controls, leaving open how much of a measured gain is new capability rather than extra sampling or extra attempts [2][18]. A matched comparison begins with two arms spending the same budget in samples, and the ledger is where that equality is enforced. A GPU-hours plan that exists only in a spreadsheet at the end of a run cannot refuse the round that would exceed it; the ledger refuses at the moment of asking. \idx{budget}
+
+\begin{pitfall}
+A memory figure is not a requirement unless the configuration travels with it. The vendor table quotes 5 GB and 15 GB for models up to 1.5B and 17B without naming the context length or the generation count, and 54.33 GB for an 8B model at 20K context and 8 generations [34]. A reader who plans a 20K-context, eight-generation run on the strength of the 15 GB row alone will not fit: the only figure in the table measured at that configuration is the 54.33 GB one. Treat the vendor's own baseline in the last row as the vendor's baseline, and state the configuration alongside any memory number copied out of it. \idx{vendor table}
+\end{pitfall}
+
+\begin{takeaway}
+\begin{itemize}
+\item The order to buy a loop is harness revision on inference first [16], then API-based search with a written evaluator [21], then GRPO on a 3B to 8B open model on one 24GB or 48GB GPU [34], then multi-GPU RL [33] or weight-level self-editing [14].
+\item The vendor figures, as quoted: 5 GB up to 1.5B, 15 GB up to 17B, 54.33 GB for Llama 3.1 8B at 20K context and 8 generations against 510.8 GB in the vendor's baseline [34].
+\item Training and generation are separate jobs; FSDP, FSDP2 or Megatron with vLLM, SGLang or Transformers rollout is the shape of a larger run [33].
+\item SEAL states two A100 or H100 GPUs, and every reward step there includes a fine-tune [14]; OpenSIR's recipe is ZeRO-3 with vLLM on a 3B model [6]; R-Zero starts from a 4B base [7].
+\item A budget set in advance, charged per scored sample and refused when it would pass, is the only part of a hardware plan that can still stop a run [2][18].
+\end{itemize}
+\end{takeaway}
+
+\begin{exercises}
+\exercise{ex:18-1}{A team has one 24GB GPU and an API key. Name the first two loops of the adoption order they can run, and say what each one costs them.}
+\exercise{ex:18-2}{The vendor table quotes 54.33 GB against a 510.8 GB standard baseline [34]. Express the smaller figure as a fraction of the larger, and say what the comparison does and does not establish.}
+\exercise{ex:18-3}{A proposal plans a GRPO run on Llama 3.1 8B at 20K context with 8 generations on one 24GB GPU, citing the 15 GB row for models up to 17B. Using the table, say what goes wrong and what the correct quoted figure for that configuration is.}
+\exercise{ex:18-4}{Why does SEAL cost more per round than filter-and-finetune at the same number of scored candidates? Give the two facts from the record that answer it.}
+\exercise{ex:18-5}{Your run log records samples but not GPU-seconds or tokens. A reviewer asks whether arm A's gain came from extra sampling. What does the ledger refuse, and what does it not yet let the reviewer check?}
+\end{exercises}

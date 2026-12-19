@@ -1,0 +1,9 @@
+\solution{ex:12-1}{In an ordinary loop the dataset is fixed and the weights are the degree of freedom. In a self-editing loop the fine-tuning data, the hyperparameters or the tool calls are themselves chosen by the model per input, so the loop's degree of freedom is a training procedure one level above the weights [14].}
+
+\solution{ex:12-2}{Because the reward is measured by running the updated model, and the update is a fine-tune: every reward evaluation implies a training run [14]. A filter-and-finetune round pays for sampling plus one fine-tune, while a self-editing round pays a fine-tune per candidate edit, plus the evaluation.}
+
+\solution{ex:12-3}{A score on a holdout the edit was not written against (the hidden split, scored once), and a measurement on a second split before and after the edit to show what it changed on tasks it was not aimed at --- the forgetting question. Together they separate an improvement from a fit.}
+
+\solution{ex:12-4}{It means the team cannot depend on it as a library: redistribution is unclear, and the repository is research code with one configuration and one model size. The practical alternative named in the chapter is the general post-training stack, which has absorbed the reward and rollout interfaces the research repositories assume.}
+
+\solution{ex:12-5}{Part~I: the harness. The check that tells the reader it is the scorer is the anchor audit --- the hidden anchor accuracy beside the loop's own score; if the loop's score rises while the anchor is flat, the scorer is the bound, not the loop.}

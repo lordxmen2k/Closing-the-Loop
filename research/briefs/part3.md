@@ -23,8 +23,7 @@ typing code.
 
 **ch13 "Evolution of Programs"** — AlphaEvolve [15], OpenEvolve [21], ShinkaEvolve [22]: an archive of
 programs, parent sampling, mutation, novelty rejection, evaluator feedback; the 48-multiplication 4×4
-matrix-multiplication result [15] and circle packing in 150 samples [22]. `\part{Loops Over Programs and
-Harnesses}` goes in this file. Walk `code/evolve.py`. Listings `evolve-mutate`, `evolve-archive`. Place
+matrix-multiplication result [15] and circle packing in 150 samples [22]. Walk `code/evolve.py`. Listings `evolve-mutate`, `evolve-archive`. Place
 `fig_evolve_archive`.
 
 **ch14 "The Evaluator Is the Product"** — writing the scorer that decides a search: tests with timeouts,

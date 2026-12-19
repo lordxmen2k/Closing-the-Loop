@@ -1,0 +1,31 @@
+\begin{listingpanel}{code/revise.py  /  lines 154--178}
+\begin{Verbatim}[numbers=left, firstnumber=154, numbersep=6pt,
+  xleftmargin=2.1em, fontsize=\fontsize{7.3}{9.0}\selectfont,
+  breaklines, breakanywhere, breaksymbolleft={}]
+def keep_best(harness: dict, feedback: Sequence[Feedback], runs: Sequence,
+              score_fn: Callable[[dict, Sequence], float], iterations: int,
+              history: Sequence | None = None) -> tuple[dict, list[dict]]:
+    """Propose one revision per feedback line and keep only the better.
+
+    A feedback line is a string for the steps section or a (section,
+    note) pair.  Returns (best_harness, trajectory).
+    """
+    if iterations > len(feedback):
+        raise ValueError("more iterations than feedback lines")
+    history = list(history) if history is not None else []
+    best = (harness, float(score_fn(harness, runs)), prompt_cost(harness))
+    trajectory: list[dict] = []
+    for i in range(iterations):
+        item = feedback[i]
+        section, note = item if isinstance(item, tuple) else ("steps", item)
+        revised = apply_revision(best[0], note, section=section)
+        candidate = (revised, float(score_fn(revised, runs)),
+                     prompt_cost(revised))
+        history.append(candidate)
+        kept = pairwise_prefer(best, candidate, history) == "b"
+        if kept:
+            best = candidate
+        trajectory.append(_trajectory_row(i, revised, candidate, best, kept))
+    return best[0], trajectory
+\end{Verbatim}
+\end{listingpanel}

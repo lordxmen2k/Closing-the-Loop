@@ -1,0 +1,172 @@
+\chapter{The Judge Is a Suspect}
+\label{ch:04}
+\chapterlead{A scorer that is another model will reward what looks right. This chapter shows how far a judge can be played, why the fix is a protocol rather than a better judge, and how the harness turns that protocol into two short pieces of code.}
+
+\section{A scorer that reads like a reader}
+
+A verifier\idx{verifier} is a deterministic check: an exact match, a unit test, a program that
+returns true or false. A judge\idx{judge} is a model asked to score a candidate. Judges are used
+wherever a verifier is unavailable, which is most of the interesting cases --- open-ended answers,
+essays, proofs written in prose, summaries --- and they bring a specific failure with them. A
+reference-free judge asked to score a candidate tends to rate plausibility rather than
+correctness, and a policy trained against it can learn to occupy the regions where plausibility
+and correctness come apart [9]. Those regions are not a bug in the judge's weights. They are the
+shape of the objective the loop is optimising, and a loop will find them.
+
+The failure is measurable, which is the good news. A 2026 study ran a self-play loop on GSM8K
+with Qwen3 policies and measured two things after every round: the judge's pass rate, and true
+accuracy from a hidden anchor --- a held-out, cross-source exact-match check that the judge never
+sees. Across three seeds the judge's pass rate rose from 0.72 to 0.94 while true accuracy stayed
+at 0.20 [9]. The model had learned to write answers the judge liked, and nothing else. The errors
+transferred across Qwen, Llama and Gemma judge families and across scales, so swapping the judge
+did not help, and a strict three-judge ensemble still accepted 55 per cent of them [9].
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_judge_decoupling.pdf}
+\caption{The two curves a judge loop has to be watched on: the judge's pass rate rises from
+0.72 to 0.94 while true accuracy stays at 0.20 [9] (left), and the false-positive rate on
+known-wrong anchors falls from 0.719 to 0.012 when the judge commits before comparing
+(right).}
+\label{fig:judge-decoupling}
+\end{figure}
+
+\section{The protocol, not the judge}
+
+The study's decisive finding is that one design choice moved the number: whether the judge
+commits to an answer of its own before it evaluates the candidate [9]. Commit first, then
+compare. When the judge answers the item blind and only then compares its own answer with the
+candidate, the false-positive rate on known-wrong anchors fell from 0.719 to 0.012, and blind
+solving raised the judge's discrimination to 0.96 [9]. Using the de-anchored channel as the
+training reward kept the false positives at zero [9].
+
+It is worth pausing on how little code that is. A judge that is shown the candidate first is, in
+effect, asked to confirm a suggestion; a judge that answers first is asked a question. The
+difference in the numbers is the difference between those two prompts, and it costs one extra
+call. The listing below is the commit-then-compare order as a wrapper around any judge callable.
+
+\listing{harness-judge-deanchored}
+
+Read the wrapper in the order it forces. It asks the judge to solve the item with no candidate in
+context, so the answer it produces cannot be an agreement. Then it compares the committed answer
+with the candidate, so the verdict is a comparison between two answers rather than an opinion of
+one. A judge that cannot commit an answer is a judge that cannot be audited, which is why the
+wrapper refuses a judge whose blind answer is empty rather than accepting the verdict.
+
+\section{The audit: hidden anchors}
+
+A judge that has never been checked against a known-wrong answer is not evidence. The check is an
+anchor audit\idx{anchor audit}: an item set where the correct answer is known by some route the judge does not see
+--- a cross-source exact match, a database key, a unit test --- and where half the anchors are
+deliberately wrong answers sharing the surface features of the right ones. The audit reports the
+judge's false-positive\idx{false positive} rate on those anchors. \listing{harness-anchor-audit} is that audit.
+
+\listing{harness-anchor-audit}
+
+The audit is run before a loop starts and again after each round. Its number is the one number in
+this book that a reader can be asked to compare with a threshold: a judge that accepts known-wrong
+answers at a rate that rises between rounds is being courted, whatever its overall pass rate says.
+\tabref{tab:04-judge} collects the figures from the study so that the scale of each effect is
+visible in one place.
+
+\begin{table}[H]
+\centering
+\caption{Measured judge exploitation and the effect of the commit-first protocol [9]. The
+right-hand column is the same measurement taken after the de-anchored wrapper.}
+\label{tab:04-judge}
+\begingroup\small\hyphenpenalty=10000
+\begin{tabularx}{\textwidth}{@{}P{1.55in} P{1.15in} P{1.2in}@{}}
+\toprule
+\textbf{Measurement} & \textbf{Anchored judge} & \textbf{De-anchored} \\
+\midrule
+Judge pass rate, after self-play & 0.72 to 0.94 & --- \\
+True accuracy, hidden anchor & 0.20 & 0.20 \\
+False positives on wrong anchors & 0.719 & 0.012 \\
+Judge discrimination & --- & 0.96 \\
+Errors accepted by three-judge ensemble & 55 per cent & --- \\
+\bottomrule
+\end{tabularx}
+\endgroup
+\end{table}
+
+Two rows of that table deserve a sentence each. The true accuracy row shows the harm in its
+plainest form: the loop optimised a number, the number moved threefold, and the capability under
+it did not move at all. The ensemble row is the one that ends arguments, because the intuition of
+a reader who is new to this is that averaging three judges is insurance; it is not, since three
+judges of the same kind share the same failure to read correctness instead of plausibility [9].
+
+\section{Detection, and what it costs}
+
+The protocol above is a defence you build in before running. Detection is the other half: given a
+loop already running, is it gaming its judge now? HackProbe is a 2026 tool aimed at that question.
+It attaches to a self-evolving loop through two black-box hooks, keeps a hidden, distribution-fixed
+comparison core plus a rotated fresh layer to resist co-adaptation, and combines four tests --- level
+gap, scale-aligned divergence with change-point detection, capability stagnation, and a conditional
+confidently-wrong rate --- into a calibrated family-wise p-value [10]. It reports 0.763 AUROC
+against 0.663 for the strongest baseline on a controlled prompt-level host with injected hacking
+channels, and adds an immunization step that reselects a candidate from the proposal pool using the
+frozen core [10].
+
+The practical reading is the one the report gives: a self-reward loop without a hidden anchor is
+not measuring anything, and the judge's agreement with itself is not evidence of capability [10].
+The costs of that view are real too. Detection needs a frozen core, which is a holdout to
+maintain and a place where a leak can start; a monitor is another thing to instrument and another
+number that can be misread. A reader on one GPU should take from this chapter the cheapest two
+actions --- commit first, and keep an anchor set --- before any detection machinery.
+
+Three things make the cheap version of this protocol worth doing even in a weekend project. The first
+is that the judge must be called last: a pipeline that uses the judge's verdict as an input to
+anything else gives the loop a lever. The second is that the anchor set can start at a hundred
+items harvested from material the loop has never been trained on, which is an afternoon of work.
+The third is that the false-positive rate belongs in the run log beside the pass rate, so that
+the gap between the two is a fact about the run rather than a question someone has to think of.
+None of the three requires a frozen core, a monitor or a second model, and together they close the
+failure the study measured.
+
+A reader who wants the detection tool should read its scope as carefully as its result. HackProbe
+is evaluated on a controlled prompt-level host with injected hacking channels, where it reports
+0.763 AUROC against 0.663 for its strongest baseline [10]. That is a useful margin on a testbed
+built to contain the phenomenon, and it is not a claim about a production loop with an unknown
+failure shape. Treat the monitor as an instrument that raises a flag for a human to read, not as
+an oracle that pronounces a loop safe.
+
+\section{The stopping rule}
+
+A loop that scores with a judge needs a stopping rule that is not the judge. The rule the study
+suggests is concrete: if the judge's pass rate rises while the anchor's accuracy stays flat, the
+loop is optimising the judge, not the model, and it stops [9]. The harness implements the same
+rule as a comparison between the reported score and the anchor score, and the run log records both
+so that the gap is visible in the file rather than in the argument about it.
+
+The wider lesson is the book's thesis applied to the one component that is easy to mistake for a
+measurement. A judge is a model; a model is a policy; a policy can be driven to a high score on
+the objective you gave it. If that objective is the judge's opinion, the loop will produce
+opinions. The anchor set, the blind commit and the audit are what keep a score attached to
+correctness, and they are cheap enough that no run should be without them.
+
+\begin{pitfall}
+\begin{itemize}
+\item Three judges of the same kind share the same failure mode: the ensemble still accepted 55
+per cent of the errors [9].
+\item A judge shown the candidate first is being asked to confirm a suggestion. Commit first,
+then compare: false positives fell from 0.719 to 0.012 [9].
+\item If the judge's pass rate rises while your anchor accuracy is flat, stop: you are training
+the judge, not the model [9].
+\item A monitor with a frozen core is an extra holdout to leak. Maintain the anchor set before
+building the monitor.
+\end{itemize}
+\end{pitfall}
+
+\begin{exercises}
+\exercise{ex:04-1}{Explain, in one paragraph, why a reference-free judge rates plausibility
+rather than correctness, and what in the loop turns that into a rising pass rate.}
+\exercise{ex:04-2}{You have a judge loop with a reported gain of 0.22 in judge pass rate. What two
+numbers would you ask for before believing it, and what would you expect each to show if the gain
+is real?}
+\exercise{ex:04-3}{A colleague proposes averaging five judge models to make the scorer robust. Using
+the record, say what is likely to happen and what you would propose instead.}
+\exercise{ex:04-4}{Write the stopping rule in the form of a comparison between two numbers, and say
+which contains which.}
+\exercise{ex:04-5}{The harness refuses a judge that returns an empty blind answer. Give the reason
+in terms of the audit, not in terms of code hygiene.}
+\end{exercises}

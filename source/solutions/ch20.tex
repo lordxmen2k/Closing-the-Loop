@@ -1,0 +1,9 @@
+\solution{ex:20-1}{The five sources are self-sampling from the policy, a question-generating role inside the same model, seed problems, documents, and mutations of an existing program [1]. A mutation loop uses the last of those: it edits a scored program and scores the edit [15].}
+
+\solution{ex:20-2}{A 94 per cent judge pass rate is the judge agreeing with itself; the record's case is a judge pass rate rising from 0.72 to 0.94 while true accuracy stays at 0.20 across three seeds, with a three-judge ensemble still accepting 55 per cent of the errors [9]. A judge that rates plausibility rather than correctness is not a verifier: nothing checks its labels against an answer it cannot see, so it cannot prevent collapse, and repeated self-consumption without an external check degrades diversity [26].}
+
+\solution{ex:20-3}{The table records "no licence stated" for SEAL [14]. A reader may conclude only that no licence was found for it in the record: absence of a stated licence is not permission, so nothing can be assumed about redistribution until the repository's own terms are read.}
+
+\solution{ex:20-4}{\code{split_digest}, the digest of the sealed split, and \code{hidden_scored}, the flag recording whether the hidden split was scored. The digest identifies which item set the score was taken on, and the flag records that the score was taken on the sealed one; together they distinguish a dev-split number from a hidden-split number that was read once.}
+
+\solution{ex:20-5}{Three questions: the licence of the training harness (look in the repository's licence file); the licence of the base model the recipe names (look in the model card of the weights, which need not match the code licence); and the terms of the generated corpus (look to the model's terms and the dataset release you write). The report's table quotes a licence only where the repository states one, and "no licence stated" otherwise.}

@@ -1,0 +1,34 @@
+\begin{listingpanel}{code/grpo.py  /  lines 125--152}
+\begin{Verbatim}[numbers=left, firstnumber=125, numbersep=6pt,
+  xleftmargin=2.1em, fontsize=\fontsize{7.3}{9.0}\selectfont,
+  breaklines, breakanywhere, breaksymbolleft={}]
+def toy_train(steps: int = 200, n_prompts: int = 8, group_size: int = 8,
+              lr: float = 0.5, clip: float = 0.2, beta: float = 0.0,
+              seed: int = 7) -> list[dict]:
+    """Train a toy four-action policy with group-relative advantages."""
+    rng = random.Random(seed)
+    logits = [[0.0] * 4 for _ in range(n_prompts)]
+    ref = -math.log(4.0)             # the uniform reference policy
+    n_tokens = n_prompts * group_size
+    history: list[dict] = []
+    for step in range(steps):
+        batch, grad = [], [[0.0] * 4 for _ in range(n_prompts)]
+        for p, z in enumerate(logits):
+            probs = softmax(z)
+            picks = rng.choices(range(4), weights=probs, k=group_size)
+            rews = [1.0 if a == p % 4 else 0.0 for a in picks]
+            for a, r, adv in zip(picks, rews, group_advantages(rews)):
+                old = math.log(probs[a])
+                coef = (-adv + beta * (1.0 - math.exp(ref - old))) / n_tokens
+                grad[p] = [g + coef * ((j == a) - probs[j]) for j, g in enumerate(grad[p])]
+                batch.append((p, a, old, adv, r))
+        logits = [[v - lr * g for v, g in zip(z, grad[p])]
+                  for p, z in enumerate(logits)]
+        old_logp = [row[2] for row in batch]
+        new_logp = [math.log(softmax(logits[row[0]])[row[1]]) for row in batch]
+        result = grpo_loss(old_logp, new_logp, [ref] * n_tokens,
+                           [row[3] for row in batch], clip=clip, beta=beta)
+        history.append(_record(step, batch, result, _ratio_dev(new_logp, old_logp)))
+    return history
+\end{Verbatim}
+\end{listingpanel}

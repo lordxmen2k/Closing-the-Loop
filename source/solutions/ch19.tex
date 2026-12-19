@@ -1,0 +1,11 @@
+\solution{ex:19-1}{The charge is refused: 6 + 5 would be 11 against a cap of 10, so \code{charge} raises \code{BudgetError} and leaves the ledger unchanged at 6. \code{remaining} then returns 4.}
+
+\solution{ex:19-2}{1520/19 = 80 rollouts per system, which is one per task on the 80-task set. Each rollout can run for up to 12 hours, so the evaluation is provisioned as 80 long rollouts per system rather than as one score, and the record's warning is that the evaluation can outlast the training it judges [17].}
+
+\solution{ex:19-3}{Unique ratio = 60/100 = 0.6, so two in five samples are duplicates of another after normalisation. Before calling that collapse, check \code{duplicate_rate} (the share with a near neighbour at a Jaccard similarity of 0.8), the mean pairwise Jaccard distance and token entropy: a corpus can have a low unique ratio and still spread widely, and it can keep a unique ratio of 1.0 while every sample says the same thing.}
+
+\solution{ex:19-4}{The loop is optimising the judge, not the model: the judge's pass rate rises while true accuracy stays at 0.20 on the hidden anchor across three seeds [9]. The first change is to have the judge commit to an answer of its own before it evaluates the candidate, which in the record cut the false-positive rate from 0.719 to 0.012; better still, use the de-anchored channel as the training reward. Changing to a larger judge alone does not fix it, since a three-judge ensemble still accepted 55 per cent of the errors.}
+
+\solution{ex:19-5}{\code{summary} returns training, evaluation and total separately, and the total is 12: the cap applies to \code{samples}, which includes both charges, and charging the evaluation through \code{evaluation_charge} with the same cap would have raised once the total passed 10. Reporting "10 met" because training alone used 8 hides the 4 samples of judging, which is exactly the charge the ledger keeps apart.}
+
+\solution{ex:19-6}{The judge pass rate on its own cannot distinguish "the answers improved" from "the judge grew more lenient", so a rise from 0.72 to 0.94 is consistent with accuracy unchanged at 0.20. The anchor's accuracy on its own measures correctness on items the judge never sees but gives no sign: it is the comparison of the two that shows the gap. Report both, and read the pair.}

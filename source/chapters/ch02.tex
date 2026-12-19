@@ -1,0 +1,194 @@
+\chapter{What a Gain Is Worth}
+\label{ch:02}
+\chapterlead{This chapter turns the field's most careful number into something you can use: what a gain of 0.35 in log-odds means as a pass rate, why its interval includes losses, why a before-and-after on one arm is not a comparison, and what a round is expected to be worth when you plan a second one.}
+
+\section{The number the field has to live with}
+
+The most systematic quantitative review of this field is not a benchmark paper. It is a
+meta-analysis\idx{meta-analysis}: 55 studies, 720 outcome series, each series a run of one loop that
+reported a score before and after [2]. It asked a single question in a form that can be pooled --- how
+far does the log-odds of a correct answer move when a weight-updating loop is allowed to run --- and the
+answer depends on how long the loop was allowed to run. Across multiple rounds the shift is $+0.35$,
+with a 95 per cent confidence interval from 0.24 to 0.45. For a single round it is $+0.18$. For online
+reinforcement-learning loops, which score the policy while it is still training, it is $+0.63$ [2].
+
+Three qualifications appear in the same passage as those numbers, and they matter as much as the
+numbers do. Every prediction interval in the record includes losses\idx{prediction interval}: there
+were series where the score went down. On the series that report three rounds, the increments shrink
+from round to round. And the mean trajectory shows no acceleration [2]. A reader who takes only the
+point estimates away will plan the wrong run: expect a real but modest first round, a smaller second,
+and no reward for continuing to the tenth.
+
+\section{A log-odds gain in plain terms}
+
+Log-odds\idx{log-odds} is the logarithm of the odds of an event, $\mathrm{logit}(p)=\ln(p/(1-p))$. A
+pass rate of 0.50 is odds 1 to 1 and log-odds 0; a pass rate of 0.80 is odds 4 to 1 and log-odds 1.39.
+The meta-analysis uses it because a filtering loop predicts a constant shift on that scale: the effect
+multiplies the odds rather than adding percentage points. The cost of the convenience is that a shift
+has to be converted back before anyone can act on it, and the conversion depends on where the arm
+started. \tabref{tab:02-implied} does the arithmetic for three shifts and five baselines. Every entry
+in that table is a re-expression of a row of the ledger, not a new finding, and the arithmetic is
+exactly the calculation exercised at the end of this chapter.
+
+\begin{table}[H]
+\centering
+\caption{What the meta-analytic shifts are worth as a pass rate, from five starting points
+[2]. The shift multiplies the odds; the percentage change therefore depends on the baseline.}
+\label{tab:02-implied}
+\begingroup\small\hyphenpenalty=10000
+\begin{tabularx}{\textwidth}{@{}P{0.9in} P{0.85in} P{0.9in} P{0.95in}@{}}
+\toprule
+\textbf{Baseline} & \textbf{$+0.18$, one round} & \textbf{$+0.35$, several} & \textbf{$+0.63$, online RL} \\
+\midrule
+0.10 & 0.117 & 0.136 & 0.173 \\
+0.20 & 0.230 & 0.262 & 0.319 \\
+0.50 & 0.545 & 0.587 & 0.652 \\
+0.80 & 0.827 & 0.850 & 0.882 \\
+0.90 & 0.915 & 0.927 & 0.944 \\
+\bottomrule
+\end{tabularx}
+\endgroup
+\end{table}
+
+Read a row and the arithmetic is immediate: from a baseline of 0.50, several rounds of $+0.35$ are worth
+about nine percentage points, and the same shift from 0.90 is worth under three. From 0.20 the shift is
+about six points. Two consequences follow, and both are practical. The first is that an arm reported at
+0.20 and an arm reported at 0.50 cannot be compared by subtracting log-odds gains as if the arms were
+the same experiment: the same shift has different value, and a low baseline is a place where a loop has
+more room. The second is that a headline that reports a log-odds gain without the baseline has not
+told the reader what happened to the pass rate.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_meta_gains.pdf}
+\caption{The three pooled shifts from the meta-analysis [2], with the 95 per cent confidence
+interval for the multiple-round figure drawn across its bar. The interval is the one worth
+staring at: it is the only statement in the figure about how much the estimate could move.}
+\label{fig:meta-gains}
+\end{figure}
+
+\section{An interval that includes a loss}
+
+The figure draws the confidence interval on the mean. The interval that governs a decision about one
+run is a different object: a prediction interval for a new series, which is wider, and which the record
+says includes losses [2]. A confidence interval answers whether the average effect differs from zero.
+A prediction interval answers what could happen to the next round you start, and those are rarely the
+same width. A reader who has only the first will be surprised by the second.
+
+This is not a statistical nicety. It changes what a run has to report. If the pooled effect is $+0.35$
+and the spread of individual series covers negative values, then a single round that lands at $+0.05$
+is not evidence that the technique fails, and a single round at $+0.60$ is not evidence that it is a
+breakthrough. Both are inside the distribution. The way to say something is to compare two arms at the
+same budget on the same unseen items, with an interval on the difference, which is what the harness in
+Part~I is for and what \code{code/harness.py} computes.
+
+\section{Why one arm is not a comparison}
+
+The most common form of the claim is a single arm measured before and after: a pass rate on a dev
+split, a round, and the same pass rate again. It is not a comparison, for three reasons that compound.
+The split is the one the loop selected winners against, so a second reading of it measures selection
+as much as it measures the round. The budget is not matched, so any arm that spends more samples has
+had more chances to be right. And nothing in the design can produce a loss, because the loop chose the
+direction of the change and the only reading is taken after one has been chosen. The record's own
+meta-analysis could only do what it did because studies reported both arms, and the missing ones are
+not neutral: \code{harness-compare} in \code{code/harness.py} refuses a comparison at unequal budget
+for exactly this reason.
+
+What a comparison needs is therefore short to state. Two arms. The same number of samples charged to
+each. One hidden split, scored once per arm, never used to pick a winner. The difference of the two
+pass rates with an interval around it. The paired form of that interval is worth the extra care: when
+both arms answer the same items, pairing removes the part of the variance that comes from some items
+being easy, and the interval narrows by more than a reader who is new to this expects.
+
+\listing{harness-paired}
+
+The listing reads in the order the argument needs it. It takes the two sets of outcomes item by item,
+keeps only the items both arms answered, and forms the per-item difference. The interval comes from a
+bootstrap over those paired differences. On forty items at a pass rate near 0.50 the standard error of
+an unpaired difference is about 0.11, which a 95 per cent interval doubles to about $\pm 0.22$; no
+reported gain in the meta-analysis would survive that noise. Pairing and a larger split are the two
+levers, and the first is nearly free.
+
+\section{One round, several rounds, and the gap between them}
+
+The numbers are $+0.18$ for one round and $+0.35$ for several. A reader who adds is tempted: two rounds
+should be $+0.36$, so the multi-round figure is exactly what two good rounds are worth, and ten rounds
+would be $+1.80$. The record says no. On the series that report three rounds the increments shrink,
+which is the same thing as saying the second round is worth less than the first and the third less
+than the second; the mean trajectory shows no acceleration at all [2]. So the honest reading of $+0.35$
+is a figure for about two rounds of typical value, not a rate that can be multiplied.
+
+Two planning consequences follow. Budget for two or three rounds and design the third as a test of
+whether it still pays, not as a step towards ten. And keep a round's cost in view while doing it: the
+meta-analysis pools results, so it cannot say what any particular round spent, but the arithmetic of a
+round --- samples per prompt times prompts, plus a fine-tune, plus an evaluation --- is in a later
+chapter, and it is what makes the second round's smaller increment expensive relative to its size.
+
+Online reinforcement learning is the outlier at $+0.63$, and it is worth being precise about why. It is
+the largest number in the record and the one with the highest price: a verifiable reward or a reward
+model, a policy that can be sampled many times per prompt, and the training infrastructure to do it
+without dropping the run. That family is the subject of Part~II. Its gain is also the one whose
+measurement gaps are named most loudly by its own critics [18], which is the subject of the last
+chapter of Part~IV.
+
+\section{What a gain has to report}
+
+A claim of improvement is an argument with five parts, and the record shows that studies which omit a
+part are the ones whose numbers do not pool. \tabref{tab:02-report} states the five, the reason each
+one changes the size of the claim, and where the answer is recorded in the harness from Part~I. This
+is the same claim test stated in the previous chapter, now with an answer for each part.
+
+\begin{table}[H]
+\centering
+\caption{The five parts of a claim of improvement, what each part changes about the claim, and
+where the harness records it.}
+\label{tab:02-report}
+\begingroup\small\hyphenpenalty=10000
+\begin{tabularx}{\textwidth}{@{}P{0.95in} P{1.55in} P{1.5in}@{}}
+\toprule
+\textbf{Part} & \textbf{What it changes} & \textbf{Where it is recorded} \\
+\midrule
+What was generated & the size of the search over answers & run log, samples per prompt \\
+What scored it & whether the gain is in the task or the scorer & verifier name, judge audit \\
+What the round updated & whether the effect can persist & module and round record \\
+What stopped it & the ceiling the loop can reach & budget record, stopping rule \\
+The comparison & whether the difference is measurable at all & two arms, one hidden split \\
+\bottomrule
+\end{tabularx}
+\endgroup
+\end{table}
+
+The last row is the one this chapter is about. A gain with a baseline, a budget and a split is
+evidence. A gain without them is an anecdote with a decimal point, and the difference between the two
+is not rhetoric: it is the difference between a number that can be pooled and a number that has to be
+taken on trust.
+
+\begin{takeaway}
+\begin{itemize}
+\item The field's pooled record is 55 studies and 720 outcome series: log-odds $+0.35$ for several
+rounds (95 per cent CI 0.24 to 0.45), $+0.18$ for one round, $+0.63$ for online reinforcement learning [2].
+\item Log-odds multiplies the odds, so the same shift is worth different pass-rate changes at different
+baselines; a gain quoted without its baseline has not been reported.
+\item Every prediction interval in the record includes losses, so one round that lands near zero is
+inside the distribution, not a disproof.
+\item A comparison needs two arms, the same sample budget, one hidden split scored once, and an
+interval on the paired difference.
+\item Multiple rounds are worth about two rounds of typical value; increments shrink and the mean
+trajectory does not accelerate [2].
+\end{itemize}
+\end{takeaway}
+
+\begin{exercises}
+\exercise{ex:02-1}{A loop is reported to raise log-odds by $+0.35$ from a baseline pass rate of 0.30.
+What pass rate does that imply, and what would two successive single-round shifts of $+0.18$ imply?}
+\exercise{ex:02-2}{Two arms are evaluated on the same 100 items. Treating the arms as independent and
+taking $p=0.50$, what is the standard error of the difference in pass rates, and what is the width of
+its 95 per cent interval? How many items would halve that interval?}
+\exercise{ex:02-3}{A colleague reports that their loop produced no gain on its first round and
+concludes that the technique does not work. Using the record, give the short answer and the long one.}
+\exercise{ex:02-4}{A paper reports that its self-improvement loop raised pass@1 from 0.41 to 0.46 on the
+dev split. Name the three things missing from that sentence and say what each one would change about
+the claim.}
+\exercise{ex:02-5}{A proposal asks for ten rounds because it assumes each round adds $+0.18$. What does
+the record imply about the total, and what would you propose instead?}
+\end{exercises}

@@ -1,6 +1,6 @@
 key|path|first|last|note
 harness-docstring|harness.py|1|25|What the harness promises.
-harness-split|harness.py|75|112|The two splits: dev is visible, hidden is scored once.
+harness-sealed-split|harness.py|75|112|The two splits: dev is visible, hidden is scored once.
 harness-pass1|harness.py|119|123|pass@1: the fraction of answers accepted.
 harness-bootstrap|harness.py|137|153|A percentile bootstrap interval for pass@1.
 harness-paired|harness.py|156|183|Paired difference between two arms, with its interval.
@@ -8,5 +8,20 @@ harness-budget|harness.py|199|213|The sample budget every scored item is charged
 harness-compare|harness.py|216|231|Refusing a comparison that is not at matched budget.
 harness-runlog|harness.py|239|269|The run log: one JSON file per run.
 harness-harness|harness.py|276|324|Score dev, then open the hidden split exactly once.
-harness-deanchor|harness.py|376|393|The judge, de-anchored: commit first, then compare.
+harness-judge-deanchored|harness.py|376|393|The judge, de-anchored: commit first, then compare.
 harness-anchor-audit|harness.py|396|423|The anchor audit: false positives on known-wrong answers.
+revise-pairwise|revise.py|133|147|Which of two candidate harnesses is kept: score, then cost, then history.
+revise-keep-best|revise.py|154|178|One feedback line proposes a revision; the incumbent is replaced only if it wins.
+telemetry-diversity|telemetry.py|86|112|A corpus reduced to n, unique ratio, mean pairwise distance and token entropy.
+telemetry-budget|telemetry.py|160|178|Charging a ledger, and refusing a spend that would pass the cap.
+selfplay-roles|selfplay.py|46|63|The three roles: a questioner, a responder and an exact-value verifier.
+selfplay-calibrate|selfplay.py|69|86|Picking the difficulty nearest the target solve rate, and labelling it kept, too easy or too hard.
+selfplay-novelty|selfplay.py|103|122|The token-Jaccard novelty filter that keeps only questions unlike anything already seen.
+evolve-mutate|evolve.py|115|140|One local mutation from the menu, length-capped and compile-safe.
+evolve-archive|evolve.py|171|188|MAP-Elites insertion: the best program per descriptor cell, and score-weighted parent sampling.
+evolve-evaluator|evolve.py|222|248|Length cap, compile check, isolated evaluation with a restricted namespace and a timeout.
+bootstrap-dedup|bootstrap.py|97|109|Dedupe keeps the first copy of each normalised candidate and counts the drops.
+bootstrap-round|bootstrap.py|115|129|One round's sampling: verify candidates per prompt, keep the accepted, charge the samples.
+grpo-group-advantages|grpo.py|43|56|Centre a reward group on its mean and divide by its spread; zeros when the group is flat.
+grpo-loss|grpo.py|79|93|The clipped surrogate averaged over tokens, plus beta times the mean k3 KL.
+grpo-toy-train|grpo.py|125|152|A toy policy: sample a group, form advantages, take the ratio-1 gradient, step.

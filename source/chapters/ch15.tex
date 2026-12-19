@@ -1,0 +1,189 @@
+\chapter{Revising the Harness}
+\label{ch:15}
+\chapterlead{When the weights are frozen, the prompt files are the only part of the loop that can move. This chapter walks a revision loop that compares two harnesses on the same runs, keeps the better one, and writes down why, and it sets what the recorded result [16] does and does not support.}
+
+\section{The cheapest place to change the loop}
+
+A harness\idx{harness} is everything a model is told before it answers: the system message, the steps
+written out for it, the notes those steps have accumulated, and the order in which it reads them.
+Revising the harness\idx{harness revision} means editing that text and leaving the model untouched.
+The accounting is the whole argument for trying this family first. A weight update buys a training run
+and a checkpoint; a harness revision buys a few more calls to the same frozen model. Nothing is
+retrained or shipped again, and the thing scored is still a number on a fixed run set.
+
+The family has the same three parts as every loop here. Something proposes a candidate,
+something scores it against the incumbent, and the round updates the file that holds the prompt. What
+differs is the size of the proposal: one sentence appended to one section, rather than a new program or
+a new set of weights. The record describes the family as a prompt-level specification of the agent
+loop, refined iteratively by pairwise feedback over its own revision history [16]. That sentence names
+both halves of this chapter: \emph{pairwise} says the comparison is between two candidates, and
+\emph{over its own revision history} says the log of what was tried is part of the decision.
+
+\section{What the record reports}
+
+The recorded result is narrow enough to state with its conditions attached [16]. Across 30 synthetic
+machine-learning research tasks\idx{synthetic research task} spanning quantitative finance, robotics
+and pharmacy, a few iterations raised the performance ceiling of low-reasoning-effort agents above the
+corresponding maximum-reasoning-effort setting, and reduced inference cost by up to 60 per cent. The
+gains were traced mainly to better task-specific context management and inter-agent information flow
+rather than to longer reasoning traces [16].
+
+Read that with three fingers on it. The capability claim is about a ceiling, not a mean; the cost
+claim is an upper bound over configurations, not an average; and the family changes no weights, so
+the improvement does not persist in the model, it lives in the files that were revised [16].
+\tabref{tab:15-record} puts the row next to the question a reader should ask before quoting it.
+
+\begin{table}[H]
+\centering
+\caption{The harness revision result [16] and the question a reader should put to each figure before
+quoting it. The third column is the claim test of Part~I applied to a result about prompt files.}
+\label{tab:15-record}
+\begingroup\small\hyphenpenalty=10000
+\begin{tabularx}{\textwidth}{@{}P{0.9in} P{1.7in} P{1.5in}@{}}
+\toprule
+\textbf{Item} & \textbf{What the record reports} & \textbf{What to ask first} \\
+\midrule
+Task set & 30 synthetic machine-learning research tasks, in quantitative finance, robotics and pharmacy [16] & how far it transfers outside that suite \\
+What moved & the performance ceiling of low-reasoning-effort agents, above the maximum-reasoning-effort setting [16] & whether the average agent moved, or only the best of the cheap setting \\
+What it cost & inference cost lower by up to 60 per cent [16] & what the mean saving was, and after how many iterations \\
+Mechanism & task-specific context management and inter-agent information flow, not longer reasoning traces [16] & whether an ablation, rather than the authors' reading of the traces, supports it \\
+Persistence & the harness changes; the improvement lives there and not in the weights [16] & whether the gain would survive a weight update, which the family does not attempt \\
+\bottomrule
+\end{tabularx}
+\endgroup
+\end{table}
+
+The third column is not a criticism; it is the claim test of Part~I applied to a result about prompt
+files. The cost figure is a bound and the capability figure is a ceiling, so a reader running the loop
+on a model already at full reasoning effort should expect the floor of the comparison. The task set is
+the third boundary: a harness tuned on synthetic research tasks is tuned on their phraseology.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_harness_revision.pdf}
+\caption{A harness file is revised into two candidates, A and B; the two are compared pairwise on the
+same runs, one wins and the better file is kept. The arrow at the foot returns to the harness, not
+to the model: no weight update occurs anywhere in the picture.}
+\label{fig:harness-revision}
+\end{figure}
+
+\figref{fig:harness-revision} draws the shape the code implements. One file, two candidates, one
+decision, and a return to the file. The absence of a weight arrow is the point of the family and the
+limit of it: the loop can make a frozen model behave better at a task, and it cannot make the model
+better at the task.
+
+\section{A harness is a dictionary of prompt sections}
+
+\code{code/revise.py} takes the smallest representation that keeps the loop honest. A harness is a
+plain dictionary whose keys are section names and whose values are lists of lines, plus a history
+list of the notes that have been proposed. The module's toy harness has two sections,
+\code{system} and \code{steps}, and an empty \code{history}. A revision is one call:
+\code{apply_revision} deep-copies the dictionary, appends the note as a string to the named section,
+and records the same note in \code{history}.
+
+Two properties of that function carry the design. It never mutates its input, so a candidate that
+loses is discarded without anything to undo; the selftest compares the original dictionary before and
+after the call. And a section that is not a list raises a \code{TypeError} rather than being
+overwritten, so a misnamed section fails loudly at the moment of the revision. The note recorded in
+\code{history} is bookkeeping and not part of the rendered prompt, and the cost function counts
+characters in every section except \code{history}, plus one per line. Excluding the history is
+deliberate: a cost that included the log would grow by the length of every note ever written, and the
+tie-break on cost would then punish the newest candidate for its own paper trail. A prompt
+cost\idx{prompt cost} should measure what the model reads.
+
+\section{Pairwise preference, in three levels}
+
+The decision between two candidates is one function, and its three levels are the chapter's whole
+policy. The listing below is that function.
+
+\listing{revise-pairwise}
+
+A higher score wins outright. A tie on score goes to the lower cost, that is, to the shorter prompt.
+Only when both are equal does the decision fall to position in the revision history, the later entry
+winning; when neither is in the history, the incumbent \code{a} stays. The order of
+the levels is a value judgement: a candidate that scores the same and costs more is not an
+improvement, so the second level refuses it; and between two candidates that no measurement in the
+loop can separate, the third keeps the one proposed later, on the hypothesis that it carries the most
+recent information about what failed.
+
+That third level is a decision rule and not evidence. A search that ties repeatedly is telling its
+owner that the scorer cannot separate the candidates, and the repair is a scorer that discriminates,
+not a more elaborate tie-break. The cost itself is a proxy: characters are not tokens, and a revision
+that halves a word count may not halve what the model is billed for. It is a cheap proxy for the quantity
+the record reports, inference cost; the loop is ordered by a proxy, not by the bill [16].
+
+\section{One note at a time, on the same runs}
+
+The listing below is the loop around that decision.
+
+\listing{revise-keep-best}
+
+The arguments name everything the loop may depend on: the starting harness, feedback lines, the runs,
+a scoring function, and a count of iterations. A line is a plain string, which lands in the
+\code{steps} section, or a pair of section and note.
+
+Each iteration proposes one revision, scores it on the same runs the incumbent was scored on, computes
+its prompt cost, appends it to the history, and asks \code{pairwise_prefer} whether it should replace
+the incumbent. The same runs matter: both candidates are scored on one run set, so the comparison is
+paired. Each revision is applied to the incumbent, not to the running candidate, so a rejected note
+cannot become the parent of the next proposal. The trajectory records one row per iteration --- the
+candidate's score and cost, the decision, and the incumbent's best score and best cost --- which
+makes the loop's reasoning inspectable afterwards.
+
+The module's selftest exercises those properties on four feedback lines, one of them harmful. It checks
+that the useful revision is kept and the harmful one rejected, that the best score never falls along
+the trajectory, that the harmful line never reaches the kept harness, that the kept harness is no
+longer than the worst candidate, that the input dictionary is untouched, and that a harness round-trips
+through JSON. A loop that cannot show those checks has not shown it is keeping the best.
+
+\begin{runthis}
+python3 code/revise.py selftest
+
+python3 code/revise.py demo
+\end{runthis}
+
+The demo prints one line per iteration --- score, cost, decision --- then the survivor. A
+reader can replace the toy scorer with the Part~I harness.
+
+\section{The scorer is the floor on the loop}
+
+The scoring function is injected as a callable, so the module can be tested offline and the reader's
+own scorer sits in the only place that matters. The toy scorer is a fraction of
+required words present, penalised for a harmful line. That is honest for a fixture and unacceptable
+for a claim: a word-matching scorer rewards a harness that mentions the right words, the failure the
+judge audit of Part~I describes at a larger scale. The scorer that decides a harness revision should
+be the hidden-split harness, where the check is a test the run produces, not a judgement about the
+prompt.
+
+The same run set is reused at every iteration, which is the loop's quiet cost: after ten iterations
+the harness has been selected on those runs, so the score that leaves the loop is a selected score,
+and the number that defends a result has to come from items the revision loop never scored. And since
+each iteration scores two candidates, the loop pays two scorings to be sure it kept the better one.
+That is the comparison the recorded saving is made against: the saving comes from a shorter, more
+specific prompt, not from fewer comparisons [16].
+
+\begin{pitfall}
+A tie is not a win. Two candidates with the same score and the same cost are separated by the third
+level of \code{pairwise_prefer}: the later one is kept, and the trajectory records it as kept. A reader who counts kept rows as improvements will over-report the loop: count the rows where the
+score actually rose, and read a long run of kept-but-tied rows as a scorer too coarse to tell its
+candidates apart.
+\end{pitfall}
+
+\begin{takeaway}
+\begin{itemize}
+\item Harness revision edits prompt files, not weights; the recorded result is a few iterations on 30 synthetic machine-learning research tasks, raising the ceiling of low-effort agents and cutting inference cost by up to 60 per cent [16].
+\item The improvement does not persist in the model [16]: a harness that works now is a capability rented at inference time.
+\item A harness is a dictionary of prompt sections plus a history; a revision appends one note to one section and never mutates its input.
+\item The preference order is score, then cost, then position in the history; the third level is a decision rule, not evidence.
+\item Both candidates are scored on the same runs, and each revision is proposed against the incumbent, so a rejected note cannot become a parent.
+\item The score that leaves the loop was selected on the loop's own runs. A defensible result needs a run set the loop never saw.
+\end{itemize}
+\end{takeaway}
+
+\begin{exercises}
+\exercise{ex:15-1}{Using \code{pairwise_prefer}, decide each pair and name the level that decided it: (a) $a=(0.80, 1200)$ and $b=(0.80, 1100)$; (b) $a=(0.74, 900)$ and $b=(0.74, 900)$ with $b$ later in the history; (c) $a=(0.74, 900)$ and $b=(0.74, 900)$ with neither in the history.}
+\exercise{ex:15-2}{\code{prompt_cost} counts every section except \code{history}. Explain what would go wrong with the tie-break on cost if the history were counted too.}
+\exercise{ex:15-3}{A revision raises a candidate's score from 0.70 to 0.74 and its prompt cost from 1100 to 1600 characters. Does \code{keep_best} keep it? Justify by quoting the order of the levels in \code{pairwise_prefer}.}
+\exercise{ex:15-4}{\code{keep_best} raises a \code{ValueError} when the iteration count exceeds the number of feedback lines. Give a call that triggers the check and say why repeating a note would be worse than refusing.}
+\exercise{ex:15-5}{A reviewer writes that the harness loop \emph{improved the agent by 60 per cent}. State two things wrong with that sentence from [16], and the one measurement you would ask for before accepting any capability claim from it.}
+\end{exercises}

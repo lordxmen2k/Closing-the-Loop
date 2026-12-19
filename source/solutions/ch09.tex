@@ -1,0 +1,11 @@
+\solution{ex:09-1}{Determinism is in question first: a judge that scores a candidate out of ten on repeated calls may score it differently, which makes the reward a coin. Hiddenness is the second, because a judge that has labelled the training items has effectively seen the evaluation. The check is a hidden-anchor audit: on a held-out set the judge never sees, compare its pass rate with an independent exact check and report the false-positive rate beside it.}
+
+\solution{ex:09-2}{Budget mismatch: eight samples per prompt against sixteen at the same prompts means the method had twice the chances per prompt. The correction is to charge both arms the same sample budget, or to quote both at pass@1 with one sample per prompt, and see whether the six-point gap survives [18].}
+
+\solution{ex:09-3}{For $j = 2$, the sampled action, the value is $1 - 0.25 = 0.75$; for $j = 0$ it is $-0.25$. The four components sum to $0.75 - 3 \times 0.25 = 0$ because the probabilities sum to one, which is the statement that adding a constant to every logit does not change the policy.}
+
+\solution{ex:09-4}{The probability that all eight pass is $0.9^8$, about $0.43$: a little over four groups in ten are flat. The advantages are zeros, so the step takes no gradient from that prompt; the verifier has not failed, it has nothing left to teach at that skill level.}
+
+\solution{ex:09-5}{The analysis predicts drift toward the verifier's knowledge centre: gains plateau and may reverse once the policy has taken what the verifier knows [26]. Measure something the training reward does not see --- a hidden anchor scored independently, a held-out set, or the diversity of the policy's outputs --- so the drift appears before the reward flattens.}
+
+\solution{ex:09-6}{A deterministic check: normalise the unit and the number, convert the student's answer to a common unit, and accept within a stated tolerance band; that is cheap because it is arithmetic. It is gameable if it checks only the unit word, so the value has to be compared too, and the items it scores at the end must be items the loop never trained on.}

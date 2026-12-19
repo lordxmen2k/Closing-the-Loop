@@ -1,0 +1,11 @@
+\solution{ex:05-1}{Judge exploitation. The two fields are the judge's pass rate and the hidden anchor's accuracy; the gap between them is the diagnosis, and the false-positive rate on known-wrong anchors is the third number to read (\tabref{tab:05-signals}).}
+
+\solution{ex:05-2}{Collapse. Check the unique-ratio and duplication rate of the sampled answers across rounds and whether the verifier still agrees with a hidden anchor [26]. The record says an external verifier that contributes information, fresh data, and stopping before the plateau are what close it; filtering alone injects nothing.}
+
+\solution{ex:05-3}{Budget mismatch, and with it attempt inflation: sixty-four samples per item against eight is a difference of budget, not of method [18]. The function that refuses it is \code{compare_matched}, which raises \code{NotComparable} when the \code{samples} fields differ.}
+
+\solution{ex:05-4}{A held-out split of tasks from a task family the agent has never been repaired on, scored once. Evidence of generalisation is that pass on the unseen split rises and stays above the baseline; a rise confined to the previously failed tasks is repair, and the repair-generalisation gap is the normal outcome [30].}
+
+\solution{ex:05-5}{A deterministic verifier checks a finite sample of a task's properties, so it accepts a region of the answer space that contains wrong answers; selection fills that region. The log records the accept rate and the conditional confidently-wrong rate, which rise together where the tests are thin [10].}
+
+\solution{ex:05-6}{The errors transferred across the Qwen, Llama and Gemma judge families and across scales, and a strict three-judge ensemble still accepted 55 per cent of them [9]. What mattered was the protocol: a judge that commits to its own answer before comparing cut the false-positive rate from 0.719 to 0.012 [9].}

@@ -1,0 +1,9 @@
+\solution{ex:03-1}{The digest lets a reader confirm that two runs scored the same hidden set, and that the set has not changed between the two reports. It does not let them check that the set is representative, that it was hidden when the loop was designed, or that the items in it are correct --- a digest verifies identity, not quality.}
+
+\solution{ex:03-2}{\code{compare\_matched} refuses the comparison: the arms spent 8 and 32 samples per item, so the 6-point difference may be the extra samples. To compare them, give both arms the same sample budget (32 each), the same items, and one score per arm on the hidden split, then quote the paired difference with its interval.}
+
+\solution{ex:03-3}{The dev split is the split the loop selects winners against, and the harness's constructor lets the loop see it, so any score on it is a score on the criterion the loop optimised. The code enforces this by making the hidden split a separate sequence that can be opened once: the only route to a number the loop did not choose is the sealed one.}
+
+\solution{ex:03-4}{It prevents selecting the seed, the prompt, or the stopping rule by repeated hidden scores --- the same tuning the dev split exists for, performed on the test set. Offer them a bigger dev split, and a hidden set that is scored once per declared hypothesis rather than once per experiment.}
+
+\solution{ex:03-5}{At 50 items and a pass rate near 0.44 the bootstrap interval is about $\pm 0.14$, so a 0.06 gain is inside the noise. Would need a larger split (roughly four times as many items to halve the interval), or a loop that repeats the evaluation on fresh items, or the paired comparison against a second arm on the same items, which narrows the interval for free.}

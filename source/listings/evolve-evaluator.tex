@@ -1,0 +1,33 @@
+\begin{listingpanel}{code/evolve.py  /  lines 222--248}
+\begin{Verbatim}[numbers=left, firstnumber=222, numbersep=6pt,
+  xleftmargin=2.1em, fontsize=\fontsize{7.3}{9.0}\selectfont,
+  breaklines, breakanywhere, breaksymbolleft={}]
+def evaluate(program: str, tests: Sequence[Case], timeout: float = 1.0,
+             max_len: int = 200) -> EvalResult:
+    """Score the fraction of tests answered within 1e-9, in a child interpreter."""
+    if len(program) > max_len:
+        return EvalResult(0.0, False, "too long")
+    try:
+        compile(program, "<program>", "eval")
+    except SyntaxError as exc:
+        return EvalResult(0.0, False, f"syntax error: {exc.msg}")
+    payload = json.dumps({"program": program, "cases": [
+        {"inputs": c.inputs, "expected": c.expected} for c in tests]})
+    try:
+        proc = subprocess.run([sys.executable, "-I", "-c", _CHILD],
+                              input=payload, text=True, capture_output=True,
+                              timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return EvalResult(0.0, False, "timeout")
+    if proc.returncode != 0:
+        return EvalResult(0.0, False, "child failed")
+    hits, errors = 0, set()
+    for row, case in zip(json.loads(proc.stdout), tests):
+        if isinstance(row, dict):
+            errors.add(str(row.get("error", "error")))
+        elif abs(row - case.expected) <= 1e-9:
+            hits += 1
+    score = hits / len(tests) if tests else 0.0
+    return EvalResult(score, True, ", ".join(sorted(errors)))
+\end{Verbatim}
+\end{listingpanel}

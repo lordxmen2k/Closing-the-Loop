@@ -1,0 +1,32 @@
+\begin{listingpanel}{code/evolve.py  /  lines 115--140}
+\begin{Verbatim}[numbers=left, firstnumber=115, numbersep=6pt,
+  xleftmargin=2.1em, fontsize=\fontsize{7.3}{9.0}\selectfont,
+  breaklines, breakanywhere, breaksymbolleft={}]
+def mutate(program: str, rng: random.Random, max_len: int = 80) -> str:
+    """Apply one local mutation: replace an operator, swap two operands,
+    add or subtract a small constant, parenthesise a subterm, or duplicate
+    a subterm.  The result is length-capped and always compiles."""
+    tokens = _tokens(program)
+    if not tokens:
+        return program
+    atoms = _atom_spans(tokens)
+    kind = rng.choice(("operator", "swap", "constant", "paren",
+                       "duplicate", "duplicate"))
+    if kind == "operator" and any(t in "+-*/" for t in tokens):
+        i = rng.choice([j for j, t in enumerate(tokens) if t in "+-*/"])
+        tokens[i] = rng.choice([o for o in "+-*/" if o != tokens[i]])
+        out = "".join(tokens)
+    elif kind == "swap" and len(atoms) >= 2:
+        out = _swap_atoms(tokens, rng.sample(atoms, 2))
+    elif kind == "constant":
+        out = f"{program}{rng.choice('+-')}{rng.randint(1, 3)}"
+    elif kind == "paren" and atoms:
+        out = _parenthesise(tokens, rng.choice(atoms))
+    elif kind == "duplicate" and atoms:
+        a0, a1 = rng.choice(atoms)
+        out = program + rng.choice("+-*") + "".join(tokens[a0:a1])
+    else:
+        return program
+    return out if len(out) <= max_len else program
+\end{Verbatim}
+\end{listingpanel}

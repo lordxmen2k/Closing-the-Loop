@@ -1,0 +1,9 @@
+\solution{ex:07-1}{$2{,}000 \times 8 = 16{,}000$ completions a round, so 48,000 across three rounds. Halving the prompt count halves the sampling term; the fine-tune and the per-round evaluation are fixed per round and do not change.}
+
+\solution{ex:07-2}{The normalised forms are \code{7}, \code{8}, \code{8}, \code{9}, \code{7}: three survive (\code{7}, \code{8}, \code{9}) and two are dropped. A policy that repeats itself supplies exactly those duplicates, which the dedupe removes before the fine-tune.}
+
+\solution{ex:07-3}{Because a repeated answer is not more evidence than a varied one: a prompt answered correctly many times would be counted many times and outvote a prompt that was answered correctly in three different ways. \code{finetune} keeps a \code{seen} set on the prompt and normalised answer for exactly this reason.}
+
+\solution{ex:07-4}{The retry regenerates the sample with the correct answer in the prompt, so a rationale that reaches the right answer enters the training set [11]. The rejected sample on its own contributes nothing, because nothing is learned from an unverified sample.}
+
+\solution{ex:07-5}{The fine-tune, the fixed per-round term. A one-round plan forgoes the multi-round effect the record pools at $+0.35$ log-odds, whose intervals include losses and whose second round is worth less than the first [2].}

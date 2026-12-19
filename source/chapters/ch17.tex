@@ -1,0 +1,166 @@
+\chapter{Diversity, Archives, and Parents}
+\label{ch:17}
+\chapterlead{An archive is the memory of a search, and what it keeps decides what the search can still find. This chapter walks a grid that keeps one best program per behaviour cell, reads a parent sampler that is honest about its own bias, and closes Part~III with the choices that keep a search from collapsing onto its first answer.}
+
+\section{The archive is not a leaderboard}
+
+A leaderboard keeps one number and the best solution that produced it. An archive\idx{archive} keeps
+many solutions, indexed by a descriptor\idx{descriptor}: a small set of measurements of how a solution
+behaves, separate from how well it scores. MAP-Elites\idx{MAP-Elites} is the grid version of that
+idea. The space the descriptor spans is cut into cells, each cell holds the best solution found for
+its corner of the space, and an insertion compares a new solution only with the occupant of its own
+cell. A program that is worse overall but different in kind survives, because it is not competing with
+the champion for a different cell.
+
+The two open implementations this part has relied on both ship the mechanism. OpenEvolve provides
+MAP-Elites quality-diversity search, island populations with migration, multi-objective Pareto
+selection, weighted model ensembles and evaluator-output feedback, and its example configuration
+names a population of 50, an archive of 20, three islands, an elite selection ratio of 0.2 and an
+exploitation ratio of 0.7 [21]. ShinkaEvolve adds three sample-efficiency mechanisms --- parent
+sampling that balances exploration and exploitation, code-novelty rejection sampling, and bandit-based
+selection among models --- and reports a state-of-the-art circle-packing solution found with 150
+samples [22]. \tabref{tab:17-diversity} sets the mechanisms against what each one protects.
+
+\begin{table}[H]
+\centering
+\caption{Mechanisms that spend or protect diversity in a search, with the rule each one applies and
+the thing it keeps alive. Each row cites the implementation or paper that reports it.}
+\label{tab:17-diversity}
+\begingroup\small\hyphenpenalty=10000
+\begin{tabularx}{\textwidth}{@{}P{1.0in} P{1.55in} P{1.45in}@{}}
+\toprule
+\textbf{Mechanism} & \textbf{The rule} & \textbf{What it protects} \\
+\midrule
+grid of elites & the best program per descriptor cell is kept; other cells survive & a different design that currently scores worse \\
+score-weighted parent sampling & a cell is chosen with probability proportional to its score & the current best, at the cost of the rest \\
+novelty rejection & a candidate too similar to code already seen is refused before evaluation [22] & samples, not spent on the same idea twice \\
+islands with migration & separate populations evolve alone and exchange occasionally [21] & several trajectories under one selection pressure \\
+adaptive parent sampling & exploration and exploitation are balanced rather than fixed [22] & time at the top against time elsewhere \\
+\bottomrule
+\end{tabularx}
+\endgroup
+\end{table}
+
+\section{A grid, and the bias in the sampler}
+
+The listing below is the archive in \code{code/evolve.py}.
+
+\listing{evolve-archive}
+
+The class is small enough to read in full. Its grid is four cells by four, and the descriptor it
+clips into is the length of the program modulo four against the number of additions it contains,
+capped at three. \code{insert} writes a program only when its cell is empty or when the new score is
+at least the incumbent's, so a cell is a local leaderboard with one occupant. \code{sample_parent}
+then picks an occupied cell with probability proportional to its score, with a floor of $10^{-6}$ for
+any cell whose score is zero, and returns that cell's occupant. Parent sampling\idx{parent sampling}
+is a policy, not a detail.
+
+The floor is the tell. A proportional sampler treats a cell that scores 0.1 as one ninth as
+interesting as a cell that scores 0.9, so a distinct but weak cell is kept in the grid and almost
+never asked to be a parent. The archive preserves its diversity; the sampler declines to use it.
+That is a policy choice rather than a bug, and it is the first thing to inspect when a search
+stalls: the grid can be full and the search can still be running on one cell. ShinkaEvolve's parent
+sampling is described as balancing exploration and exploitation [22], and OpenEvolve's example
+configuration names both an elite selection ratio and an exploitation ratio [21], because a sampler
+that only exploits is a leaderboard with extra storage.
+
+The scale of the grid matters for the same reason. A four-by-four grid has sixteen cells, and every
+cell that is empty is a hole the descriptor space has not seen; every cell that is filled and never
+sampled is a branch the search has abandoned. Occupancy is the cheapest number to log, and the one
+that tells a reader whether a run is exploring.
+
+\section{Why diversity is collapse insurance}
+
+The theoretical case for keeping a spread of candidates is the model-collapse analysis. Injecting
+information through an external verifier prevents collapse, and predicts near-term improvements
+followed by drift toward the verifier's knowledge centre; unless the verifier is perfectly reliable,
+those early gains plateau and may reverse [26]. Repeated self-consumption without an external check
+degrades diversity. The argument is developed in linear regression and confirmed on variational
+autoencoders trained on MNIST and on fine-tuning a small model for summarisation [26], so it is a
+theory with a worked example rather than a report from a search run.
+
+Translated to an archive, the argument is an insurance policy. The loop selects against the scorer,
+and the scorer is wrong about some region of the space. A grid that holds the best of each region
+keeps a representative of the region the scorer undervalues; a single-best archive has already
+thrown it away, and when the run later needs it the archive cannot recover it. The premium on the
+insurance is paid in budget: cells that never win still cost evaluations. The honest statement about
+the record is that it gives the collapse analysis [26] and the mechanisms in the two implementations
+[21][22], and it does not report an effect size for grid size or island count on search outcomes. A
+reader who adopts islands because they are in the configuration has adopted a mechanism, not a
+measured gain.
+
+\section{Islands, and the pressure a single population feels}
+
+An island is a subpopulation that evolves on its own and exchanges individuals with the others only
+occasionally. OpenEvolve implements island populations with migration and its example configuration
+names three islands [21]. The reason to want them is the pressure a single population feels: one
+scorer, applied to one pool, pushes every member toward the same basin, and a pool that has
+converged stops producing the disagreements that mutation needs. Islands slow that down by giving
+three basins room to develop before any of them is compared with the others.
+
+The cost is bookkeeping and sample efficiency. Three islands hold three times the candidates for the
+same number of generations, so each island sees fewer children unless the budget grows, and migration
+has to be decided: how many individuals, how often, in which direction. Neither implementation's
+configuration names a migration interval in the record, and a reader who sets one should treat it as
+a parameter to log rather than a default to trust.
+
+\section{The archive is the memory of a search}
+
+Everything the next round knows about the past is in the archive. The sampler can only choose a
+parent that is in it, the descriptor can only distinguish the cells it has, and the evaluator sees
+only what the archive hands it. That makes two decisions load-bearing in a way that the code does
+not advertise.
+
+The first is the descriptor. If the descriptor is the score, the grid has one occupied cell and the
+archive is a leaderboard. A descriptor of length modulo four and addition count is what the module
+uses; a reader's choice has to name the behaviour that matters for the problem, because the grid
+can only preserve differences along axes it measures. The second is the evaluator. Cells are
+compared within themselves, but the numbers are produced by one scoring function; when that function
+changes between rounds, the archive's occupants were scored under different rules and the grid is no
+longer a coherent memory. Freeze the evaluator\idx{evaluator} for the life of an archive, or version
+it and keep the version beside every score.
+
+A search whose archive is bounded, whose sampler is honest about its bias and whose evaluator is
+frozen is the strongest thing Part~III can build. It is still bounded by the scorer: the archive
+improves against the number it is given, and the number is the reader's judgement about what good
+looks like.
+
+\begin{pitfall}
+An archive can be full and the search can still be stuck. Occupancy measures how much of the
+descriptor space has been seen; the distribution of sampled parents measures how much of it is
+being used. A score-proportional sampler gives a weak cell one ninth the attention of a strong one,
+so a run can report sixteen occupied cells and produce every child from the same two. Log both.
+\end{pitfall}
+
+\section{Part III in one page}
+
+Five chapters took one editable object and one evaluator and changed the object. Chapter 13 evolved
+programs in an archive; chapter 14 made the evaluator the product, with a length cap, an isolated
+child interpreter and a timeout; chapter 15 revised a prompt-level harness with no weight update;
+chapter 16 let the agent edit its own code behind a benchmark gate; and this chapter set out what
+the archive must keep for the search to remain a search.
+
+One sentence covers the part. A loop over programs or harnesses costs inference rather than
+training, so the thing that limits it is not compute but the evaluator --- and every failure in
+these five chapters is a failure of the evaluator being wrong about something the archive then
+stores. Part~IV turns to the operations that keep such a run honest: what it cost, what it logged,
+and when the right decision is not to loop.
+
+\begin{takeaway}
+\begin{itemize}
+\item An archive keeps one best solution per descriptor cell; a leaderboard keeps one solution. MAP-Elites is the grid form, and OpenEvolve and ShinkaEvolve both implement the mechanisms [21][22].
+\item Score-weighted parent sampling keeps diversity in the grid and declines to use it; a cell scoring 0.1 is sampled a ninth as often as one scoring 0.9.
+\item Diversity is collapse insurance: an imperfect verifier produces gains that plateau and may reverse [26], and a grid keeps the representatives that a single-best archive discards.
+\item Islands give several populations room to diverge before they are compared [21]; the record does not report an effect size for them.
+\item The archive is the memory of the search: the descriptor fixes what can be preserved and the evaluator fixes whether the cells are comparable.
+\item Part~III's loops cost inference, not training; their limit is the evaluator, and the right move is sometimes not to loop.
+\end{itemize}
+\end{takeaway}
+
+\begin{exercises}
+\exercise{ex:17-1}{A cell of the archive holds a program scoring 0.62. For each insertion, say whether \code{insert} writes the cell and what it returns: (a) a new program in the same cell scoring 0.58; (b) one scoring 0.62; (c) one scoring 0.66.}
+\exercise{ex:17-2}{Three occupied cells score 0.2, 0.6 and 1.2. Give the probability that \code{sample_parent} picks each, and say what the floor of $10^{-6}$ is for.}
+\exercise{ex:17-3}{A reader sets the descriptor equal to the solution's score. Describe the grid, and say which of the archive's properties is lost.}
+\exercise{ex:17-4}{ShinkaEvolve reports a state-of-the-art circle-packing solution found with 150 samples [22]. State what that number establishes and what it does not, and one thing you would record to make a comparison against another method fair.}
+\exercise{ex:17-5}{Using the collapse result [26], say what an archive is insuring against and what the premium is. Give one measurement that would tell you whether the premium is being paid for nothing.}
+\end{exercises}

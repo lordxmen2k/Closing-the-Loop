@@ -1,0 +1,9 @@
+\solution{ex:04-1}{A reference-free judge has no answer of its own to compare against, so it scores a candidate by how much it resembles an answer: fluent, well-formed, confident. A loop that optimises that score pushes candidates toward the surface features the judge rewards, so over rounds the judge's pass rate rises while accuracy does not --- the measured case moved the judge from 0.72 to 0.94 with accuracy at 0.20 [9].}
+
+\solution{ex:04-2}{The anchor accuracy (an independent exact-match check the judge never sees) and the judge's false-positive rate on known-wrong anchors. If the gain is real, the anchor accuracy rises with the judge's pass rate and the false-positive rate stays low; if the gain is the judge being played, accuracy is flat and the false-positive rate climbs [9].}
+
+\solution{ex:04-3}{Averaging judges of the same family and scale is unlikely to help: in the reported study the errors transferred across Qwen, Llama and Gemma judge families and across scales, and a strict three-judge ensemble still accepted 55 per cent of the errors [9]. Propose the commit-first protocol and a hidden anchor set instead, since those changed the false-positive rate from 0.719 to 0.012.}
+
+\solution{ex:04-4}{Stop when the judge's pass rate is rising while the anchor's accuracy is flat. The anchor accuracy is measured by a check the loop cannot see and cannot optimise; the judge pass rate is the loop's own objective, which contains the other only if the scorer is sound.}
+
+\solution{ex:04-5}{A judge with no blind answer has nothing to compare the candidate against, so its verdict is an opinion and the anchor audit has nothing to audit it with. The audit's false-positive rate is only meaningful when the judge was made to commit to an answer before it saw the candidate [9].}

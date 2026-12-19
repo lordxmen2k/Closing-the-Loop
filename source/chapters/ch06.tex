@@ -1,0 +1,91 @@
+\chapter{A Run You Can Trust}
+\label{ch:06}
+\chapterlead{This chapter turns Part~I into a procedure: a runbook, a go/stop checklist, the fields a result must report, and a decision rule for whether to spend a second round.}
+
+\section{The runbook}
+
+A runbook\idx{runbook} is the list of things done in order, before a loop is allowed to report anything. It is short, and every step in it is one whose omission is invisible in the final number. The order matters as much as the contents: a gate that comes before a run costs nothing to apply, while the same check after the run costs an explanation.
+
+\begin{enumerate}
+\item \textbf{Freeze the splits.} Build the dev split and the hidden split, check they are disjoint, and record the digest. The hidden split stays sealed until a gate is open.
+\item \textbf{Write the claim before the run.} What will be generated, what will score it, what the round will update, what will stop it, and what the comparison will be (baseline, budget, split). The claim is a paragraph; if it cannot be written, the run is not planned.
+\item \textbf{Set the budget for each arm.} The same number of samples per item on both sides, recorded before any scoring.
+\item \textbf{Audit the scorer.} Run the anchor audit and record the false-positive rate, for the judge and for the verifier. \tabref{tab:06-go} treats this as a gate for every round, not only the first.
+\item \textbf{Run the baseline arm, then the loop arm.} One round at a time. The baseline is not optional, and its score is taken at the same budget.
+\item \textbf{Score the hidden split once per arm, write the log, and decide with \tabref{tab:06-go}.} The audit of a better benchmark does the same: a sealed verifier executes each submitted method once on hidden inputs [17].
+\end{enumerate}
+
+Steps one and two are the ones a reader tends to defer because they feel like paperwork. They are also the two that cannot be done after the round, and the record is unambiguous about what a study without them is worth: several widely cited gaps shrink substantially or disappear once budgets, prompts and dataset versions are matched [18].
+
+\section{The go/stop checklist}
+
+\begin{table}[H]
+\centering
+\caption{The go/stop checklist. A closed gate is a stop for the round, not a warning: the right-hand column is the condition to check before the round rather than a caveat to report after it.}
+\label{tab:06-go}
+\begingroup\small\hyphenpenalty=10000
+\begin{tabularx}{\textwidth}{@{}P{0.95in} P{1.55in} P{1.55in}@{}}
+\toprule
+\textbf{Gate} & \textbf{Go when} & \textbf{Stop when} \\
+\midrule
+Sealed split & splits disjoint, digest recorded & a hidden item has been seen, or the split scored before \\
+Matched arms & the same samples per item on both arms & one arm best-of-N, the other pass@1 \\
+Scorer audited & anchor false positives measured & judge pass rose while the anchor did not [9] \\
+Stopping rule & written before, as a condition on two numbers & the rule reads only \emph{when it stops improving} \\
+Cost & the round and its evaluation are affordable & the second round would cost more \\
+Log & every field a claim needs is filled & \code{tokens} or \code{gpu_seconds} is left null \\
+\bottomrule
+\end{tabularx}
+\endgroup
+\end{table}
+
+\tabref{tab:06-go} turns the runbook into gates. Each row has a condition for going and a condition for stopping, and the default for a closed gate is stop. There is no third column for running with a note attached; a note attached to an open gate is how an unmatched comparison enters the literature.
+
+
+The checklist is where the previous four chapters meet. The first row is the sealed split of Chapter~3; the second is the matched-budget\idx{matched budget} refusal; the third is the anchor audit of Chapter~4; the fourth is the stopping rule\idx{stopping rule}; the fifth and sixth are the log. A reader who can fill every cell has a run that another person can check. A reader who cannot fill one has found the cheapest place to spend the next hour.
+
+
+\section{What a result must report}
+
+A result is the run log rendered into a paragraph and a table, and the parts it has to carry are the five of the claim test\idx{claim test} plus three. The five: what was generated, what scored it, what the round updated, what stopped it, and the comparison. The three additions this part has earned: an interval on the paired difference between the arms, the anchor's false-positive rate beside the reported pass rate, and the cost of the round in tokens, GPU seconds and samples, which is the compute accounting\idx{compute accounting} a reader needs to price a second round. A sentence that gives a pass rate and nothing else has reported an observation, and the observation is the one that a loop guarantees.
+
+Two of the three additions are there because their absence is the commonest way a result is wrong rather than merely thin. An interval makes the size of the claim checkable: a gain inside its own interval is not a gain. The cost fields make the claim comparable: the meta-analysis found few studies reporting compute-matched controls, so the share of the measured gain that is new capability rather than extra sampling, extra attempts or familiar benchmark items remains open [2]. When the blocking confounds are named as budget mismatch, attempt inflation and contamination, a report that omits its budget has left the reader unable to rule out the first [18].
+
+\section{The run log}
+
+The logging code is one dataclass and two methods, and it is the part of the harness a reader should copy first. \listing{harness-runlog} is the record and the write.
+
+\listing{harness-runlog}
+
+Read the fields as answers to the claim test. \code{round} orders them; \code{dev_pass} is the number the loop selected against, kept so that the difference between it and the hidden score can be seen; \code{samples} is the budget the comparison is made at; \code{split_digest} names the hidden split without printing it; \code{hidden_scored} is the flag that \code{compare_matched} requires before it will produce a difference; \code{hidden} holds the per-item outcomes, which is what lets a reader recompute the interval instead of trusting it. \code{tokens} and \code{gpu_seconds} default to \code{None}, and that default is a deliberate sharp edge: a run that leaves them null has not costed itself, and \tabref{tab:06-go} treats that as a stop. \code{note} is where the stopping condition is written, and \code{unix_time} is what lets two logs be merged without argument.
+
+One further field belongs in the report if not in this record: the number of times the hidden split has been scored. The seal in the code prevents a second reading in one process; it cannot see a second run. A paper that reports the best of many hidden scores has reported a tuned parameter with a confidence interval attached, and the honest form of that sentence is a count of the scorings.
+
+\section{The decision to loop again}
+
+The decision to spend a second round is a decision about evidence, and the evidence has a shape. Across the record, a weight-updating loop is worth a log-odds shift of 0.18 for a single round and 0.35 across several, with a 95 per cent confidence interval from 0.24 to 0.45; every prediction interval includes losses, the increments shrink across rounds on the series that report three, and the mean trajectory shows no acceleration [2]. Three consequences follow for a reader at the end of round one. The second round is expected to be worth less than the first. Its prediction interval still includes a loss. And a result that is already inside its own interval is not a finding to build a second round on.
+
+The decision rule this part supports has three conditions, all of which must hold. The first is that the matched comparison produced a difference whose interval excludes zero --- the paired interval, since the harness computes one. The second is that the failure signals of Chapter~5 are flat: anchor false positives not rising, diversity not falling, no repair that fixes the failed set and not the unseen one. The third is that the cost of the second round and of its matched evaluation is payable, because a round whose evaluation is unaffordable is a round whose result cannot be read. A loop that fails any of the three stops, and the stop is a result: the record's prediction intervals include losses [2], and the field's stated gap is a shortage of runs that reported a failure with the metric that revealed it [18].
+
+One special case deserves its own sentence. When the scorer is the weak part of the system, the next action is not another round but a better scorer: a verifier that is not perfectly reliable sets a ceiling on repeated self-training [26], and a judge that grades its own candidates can be played [9]. Those are the conditions under which the book says not to loop, and they are visible in the log before they are visible in the score.
+
+Part~I began with the observation that a loop is only as strong as the thing that scores it. It ends with an instrument and a procedure: a sealed hidden split, a pass rate with an interval, a budget that refuses an unequal comparison, an audited scorer, and a log that carries every field a claim needs, applied through a checklist whose default is stop. Parts~II and~III build the loop families on top of that instrument. Part~IV returns to what they cost, and to the limits of what any of them can show.
+
+\begin{takeaway}
+\begin{itemize}
+\item The runbook is six steps in a fixed order, and the two easiest to skip --- the frozen split and the written claim --- are the two that cannot be done afterwards.
+\item The go/stop checklist is a set of gates, and a closed gate is a stop; there is no third column.
+\item A result reports five parts plus an interval, the anchor's false-positive rate, and its cost in samples, tokens and GPU seconds.
+\item The run log's \code{tokens} and \code{gpu_seconds} default to null so that an uncosted run fails its own gate.
+\item Loop again only if the paired interval excludes zero, the failure signals are flat, and the second matched evaluation is affordable [2][18].
+\end{itemize}
+\end{takeaway}
+
+\begin{exercises}
+\exercise{ex:06-1}{Why is the stopping rule written before the round rather than after it? Give the answer as a claim about what the logs already show would happen if it were written afterwards.}
+\exercise{ex:06-2}{A result reports that a loop raised its pass rate on a hidden split from 0.30 to 0.38 after a single round, and lists a baseline at the same budget. Which of the six gates in \tabref{tab:06-go} can still be closed by this report alone?}
+\exercise{ex:06-3}{You have the run log but not the report. Name the fields from which you can reconstruct the five parts of the claim test, and one thing the log cannot tell you.}
+\exercise{ex:06-4}{A proposal plans four further rounds after a first round whose paired interval excludes zero. Using the record's single-round and multiple-round figures and the shape of the trajectory, give the short answer and the number you would quote.}
+\exercise{ex:06-5}{A colleague compares two arms that both scored the hidden split once, but one was charged 16 samples per item and the other 4. Name the gate that closes and the confound it implements.}
+\exercise{ex:06-6}{A loop's reported pass rate is inside its own interval. State the decision rule and what the report should say instead of a claim of improvement.}
+\end{exercises}

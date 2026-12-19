@@ -1,0 +1,164 @@
+\chapter{Preferences Without a Reward Model}
+\label{ch:11}
+\chapterlead{When a binary check is not available, the signal a loop has is a preference. This chapter sets out the preference objective, the three ways the field supplies its positives and negatives, and the point at which the judge inside the loop becomes the thing being trained.}
+
+\section{The signal a preference loop has}
+
+A verifier\idx{verifier} says right or wrong. A preference\idx{preference} says better or worse, and
+it is the weaker statement of the two, with one advantage: it can be collected for tasks that have
+no answer key. An essay, a summary, an explanation, a dialogue: for these there is no exact match,
+so the only supervision available is a ranking. The preference objective\idx{preference objective}
+turns a ranking into a gradient, and the three methods of this chapter differ in where the ranking
+comes from.
+
+In its plainest form a preference pair is a prompt $x$, a preferred completion $y^{+}$ and a
+rejected one $y^{-}$. The direct preference objective fits the policy so that $y^{+}$ becomes more
+likely relative to $y^{-}$ than a reference model would have made it:
+\begin{equation}
+  \ell(\theta) = -\log\sigma\!\left(\beta\left[\log\frac{\pi_\theta(y^{+}\mid x)}{\pi_{\mathrm{ref}}(y^{+}\mid x)}
+      - \log\frac{\pi_\theta(y^{-}\mid x)}{\pi_{\mathrm{ref}}(y^{-}\mid x)}\right]\right)
+  \label{eq:11-pref}
+\end{equation}
+with a scale $\beta$ that sets how far the policy may drift from the reference. Nothing in the
+equation checks whether $y^{+}$ is correct. That is the whole trade: a preference objective needs
+no verifier, and it will happily make the model more like whatever was marked better.
+
+\section{Three ways to supply the pairs}
+
+SPIN\idx{SPIN} (ICML 2024) removes the dependence on a supply of human preference labels by turning
+the loop into a discrimination game. The model's own previous outputs are the negatives and human
+demonstrations are the positives, and the objective is trained until the policy cannot tell them
+apart: the authors prove that the optimum of the resulting objective is reached when the policy
+matches the target distribution, and report outperforming DPO augmented with GPT-4 preference data
+on several benchmarks [13]. The elegance of the construction is that the negatives are generated
+rather than labelled, so the loop can run as long as the discrimination is possible. The limit is
+the same: once the policy matches the target distribution, there is nothing left to discriminate,
+which is a fixed point rather than a ceiling to raise. A practitioner should therefore expect a
+SPIN run to converge and stop, and should read the number of steps it took as part of the result:
+a loop that needs ten rounds to reach its fixed point is a different instrument from one that needs
+two, even when both end at the same score.
+
+Self-rewarding language models\idx{self-rewarding} put the judge inside the loop instead, with
+LLM-as-a-judge prompting supplying the preference labels and an iterative DPO loop consuming them.
+The reported result is that three iterations on Llama 2 70B produce a model that exceeds Claude 2,
+Gemini Pro and GPT-4 0613 on the AlpacaEval 2.0 leaderboard as those systems stood at the time, and
+that the judging ability improves alongside the instruction-following ability [19]. That dual
+improvement is the attractive part of the method and the part that requires care: the same model is
+generating candidates, labelling them and consuming its own labels, which is the arrangement the
+previous chapter measured when the judge was a separate model.
+
+SPPO (ledger [47]) is the preference-based cousin of the online loops: it keeps the preference
+objective and applies it in a self-play schedule against the policy's own outputs, and its official
+implementation is carried as a recipe inside a distributed post-training stack [47][33]. It is
+included here as the third option because it shows that the family is not a single algorithm: the
+choice of what counts as a positive, how often the negative pool is refreshed, and whether the
+update is offline DPO or an online schedule, are all choices a practitioner makes.
+
+\begin{table}[H]
+\centering
+\caption{Three preference methods of the family, what supplies the positives and the negatives,
+and the failure each invites.}
+\label{tab:11-pairs}
+\begingroup\small\hyphenpenalty=10000
+\begin{tabularx}{\textwidth}{@{}P{1.00in} P{0.95in} P{0.95in} P{1.00in}@{}}
+\toprule
+\textbf{Method} & \textbf{Positives} & \textbf{Negatives} & \textbf{Failure it invites} \\
+\midrule
+SPIN [13] & human demonstrations & the policy's own earlier outputs & stops when discrimination ends \\
+Self-rewarding [19] & an LLM judge's preference & the policy's own outputs & the judge is inside the loop \\
+SPPO [47] & a preference objective in self-play & the policy's own outputs & schedule drift \\
+\bottomrule
+\end{tabularx}
+\endgroup
+\end{table}
+
+\section{When a preference loop beats a verifier loop}
+
+The cases where a preference loop earns its keep are specific, and they are worth stating as a
+list because the family is often proposed for the wrong ones. It is the right tool when the task
+has no answer key and expert ranking is available. It is the right tool when the goal is a
+dimension a verifier does not measure, such as structure, tone or length, because a verifier that
+only checks the final number cannot say anything about how the answer was presented. It is the
+right tool when the verifier exists but is too brittle to be trained against directly, because a
+preference objective can absorb the noise in a scorer that a hard filter would amplify.
+
+It is the wrong tool where a deterministic verifier exists and is cheap. Then the verifier loop
+has a signal that is right or wrong rather than better or worse, and the cost of that signal ---
+writing the check --- is paid once. It is also the wrong tool when the improvement you want is
+factual: a preference objective improves the model's resemblance to the preferred answers, and if
+those answers are wrong, the objective will make the model more confidently wrong. The record's own
+caution belongs here: where a judge stands in for a verifier, the audit from the previous chapter
+stops being optional [19][9].
+
+\section{Where the judge is the loop}
+
+A self-rewarding method collapses two roles that the harness was built to keep apart. The judge
+that labels the preference pairs is the same model that is being improved, and the score that would
+tell you whether the loop helped is the judge's own. There is no independent measurement in the
+loop itself, which is exactly the configuration the audit in the previous chapter was built to
+detect. The consequence is practical: a preference loop whose labels come from a judge must carry
+a hidden anchor set that the judge never sees, and must report the anchor accuracy beside the
+preference win rate, in the same run log entry, on the same page.
+
+The harness is what makes that requirement cheap. \listing{harness-harness} is the sequence: score
+the dev split as often as needed, then open the hidden split once and never again. A preference
+loop sits inside that harness exactly as a verifier loop does; the difference is that the dev
+score is the judge's opinion and the hidden score is the anchor's check, and the two diverging is
+the failure signal described earlier.
+
+\listing{harness-harness}
+
+One detail of that listing deserves attention in a preference setting. The hidden score is taken
+with a verifier that is not the judge, which means a preference loop must declare two scoring
+instruments: the one it trains against and the one the hidden split is judged with. A reader who
+has only one instrument has no anchor, and a loop trained on its own preferences with no anchor is
+the configuration in which the judge's pass rate can triple while accuracy does not move.
+
+A practical middle path is worth naming because it is what most teams settle on. Use a verifier
+where one exists and a preference objective only for what the verifier cannot see, and keep the two
+signals in separate records so that neither is silently blended into the other. A round that
+improves the preference win rate while the verifier's pass rate is flat has told the reader
+something, and a round that improves both has told them something better. The alternative --- one
+score that mixes correctness and style --- makes both questions unanswerable, and it is the usual
+reason a preference loop's result cannot be reproduced.
+
+\section{The cost, and the judgement}
+
+A preference round is cheap in data and expensive in labour. The pairs are either generated,
+which costs samples, or labelled, which costs a person's time or a judge's tokens; the update is
+one fine-tune on the pairs; and the evaluation costs a hidden split scored the same way as always.
+For a team that has an answer key, the preference loop is a way to spend the budget of a verifier
+on a dimension a verifier cannot see. For a team that does not, it is the only family in Part~II
+that works at all, and it is also the family in which the scorer must be audited hardest.
+
+The judgement that follows from the whole chapter is the book's thesis applied to the softest
+signal there is. A preference is a measurement by someone who may be wrong, or by a model that
+will be played. That is not a reason to avoid the family --- it is the only family for a large
+class of tasks --- but it is the reason its loops carry a hidden anchor, an audit of the judge, and
+a record of both.
+
+\begin{pitfall}
+\begin{itemize}
+\item A preference objective needs no answer key, and it will therefore reward the wrong answers
+if the judge prefers them.
+\item Self-rewarding puts the judge that labels the pairs inside the loop being improved; the
+anchor set is not optional [19][9].
+\item SPIN's discrimination ends when the policy matches the target; that is a fixed point, not a
+ceiling that keeps rising [13].
+\item A preference loop must declare two scoring instruments: the one it trains against and the
+one the hidden split uses.
+\end{itemize}
+\end{pitfall}
+
+\begin{exercises}
+\exercise{ex:11-1}{Write out what changes in equation~\eqref{eq:11-pref} if the preferred
+completion is wrong. Why can the equation not tell?}
+\exercise{ex:11-2}{A team has a deterministic checker for its arithmetic task and a strong
+preference for tidy explanations. Which of the two loops would you run first, and why?}
+\exercise{ex:11-3}{SPIN uses human demonstrations as positives. What happens to the loop when the
+demonstrations are a poor match to the policy's style?}
+\exercise{ex:11-4}{A self-rewarding run reports its preference win rate rising over three
+iterations. What else must be on the same page before the claim means anything?}
+\exercise{ex:11-5}{Name two scoring instruments a preference loop must declare, and say which one
+a reader uses to decide whether the loop helped.}
+\end{exercises}

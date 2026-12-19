@@ -1,0 +1,170 @@
+\chapter{Agents That Edit Themselves}
+\label{ch:16}
+\chapterlead{The archive of programs becomes an archive of agents. This chapter describes three systems whose search object is their own code and a fourth that ran for eight days, the benchmark that decides which edit survives, the sandbox the edit runs in, and the four controls that must stay outside the loop's reach.}
+
+\section{When the search object is the agent}
+
+Every loop so far has edited something the reader wrote: a dataset, a weight vector, a prompt file.
+The systems in this chapter turn the search on the agent itself. The Darwin G\"odel
+Machine\idx{Darwin G\"odel Machine} keeps an archive of coding agents, samples one, uses a foundation
+model to create a new version of it, and validates each change on coding benchmarks; the authors report
+improved code-editing tools, long-context window management and peer-review mechanisms emerging from
+the search [23]. SICA lets a coding agent edit its own codebase and validates the result on benchmarks
+[24]. ADAS formalises the idea as Meta Agent Search, in which a meta agent iteratively programmes new
+agents into an ever-growing archive, and reports that discovered agents outperform hand-designed
+baselines and transfer across domains and model backbones [25].
+
+A fourth system shows what the loop looks like when it is run for longer than a session. AIDE$^2$
+proposes changes to its own code, benchmarks modified versions of itself on a suite of AI research
+tasks, and keeps the changes that perform best on hidden evaluations; in an autonomous eight-day run
+it discovered seven successive improvements, from a new search policy to context-compression
+mechanisms, and the gains generalised to four held-out benchmarks, including out-of-distribution
+weather forecasting, where the strongest discovered agent matched or exceeded a human-engineered
+production research agent [27].
+
+The mechanism is the one Part~III has been building. A parent is sampled from an archive, an edit is
+proposed, the edit is scored, and a survivor is stored. What changes is the material: the edit can
+now reach the loops, the tools and the context management of the agent that makes the next edit. The
+record's description of what emerged from the Darwin G\"odel Machine search is the reason to take
+the family seriously: improved code-editing tools, long-context window management and peer-review
+mechanisms are agent-level changes, and none of them was written by hand [23].
+
+\section{A benchmark check on every accepted change}
+
+All four systems share a gate. A proposed edit is evaluated and the edit enters the archive only if
+it passes [23][24][25][27]. That is a stronger condition than a score: a score ranks candidates, a
+benchmark check admits or refuses them, so the archive cannot fill with plausible near-misses. It is
+also the place where the family inherits the book's thesis without modification. The benchmark is
+the scorer, the archive is selected on it, and the loop is only as strong as that benchmark.
+
+The record supplies the reason for the ceiling. Verifier-guided synthetic retraining injects
+information through an external verifier, which prevents model collapse and predicts near-term
+improvement followed by drift toward the verifier's knowledge centre; unless the verifier is perfectly
+reliable, those early gains plateau and may reverse [26]. Substitute benchmark for verifier and the
+prediction is about self-editing: the archive will climb toward what the benchmark rewards and then
+stop, or slide. A self-editing search is therefore an interpolation inside the benchmark's definition
+of good, and the search has no way to say that the definition is wrong.
+
+One detail in the fourth system is worth copying for that reason. AIDE$^2$ keeps the changes that
+perform best on hidden evaluations [27]: the check that admits the change is a split the proposal
+never saw. The other three are described as validating on benchmarks [23][24][25], and the reader
+should ask where that benchmark lives. If the benchmark sits in the codebase the agent edits, the
+accepted change set includes a change to the benchmark. An agent that can edit its own scorer is not
+being measured; it is being asked to grade its own homework, and the grading will improve first.
+
+\section{The sandbox}
+
+Model-generated code has to run somewhere, and a self-editing agent runs more than a candidate
+function: it runs its own next version, so the sandbox\idx{sandbox} is part of the loop. The minimal
+AlphaEvolve implementation sets the habit at the cheap end by executing model-generated code inside
+Docker rather than on the host [15]. For an agent
+that rewrites its own loop, the same habit has to cover a larger surface: the new version may call
+tools, read files and write logs.
+
+The listing below is the smallest honest version of those controls, and the reader can scale each
+part up.
+
+\listing{evolve-evaluator}
+
+The function caps the program's length before anything else happens, so an oversized candidate is
+refused without being parsed; it compiles the text to check syntax without executing it; and it runs
+the candidate in a child interpreter launched in isolated mode, on a copy of the test cases passed
+through standard input, with a wall-clock timeout. A timeout, a non-zero exit or a failed compile all
+return a score of zero with a reason string, not an exception, so one bad candidate cannot stop the
+search. The score itself is the fraction of test cases answered within $10^{-9}$ of the expected value.
+Every one of those choices is a control the outer loop keeps: the cap bounds the candidate, the
+compile check keeps syntactic garbage out of the queue, the child process keeps the candidate away
+from the search's own memory, and the timeout bounds the time one candidate can take.
+
+Scaled to an agent, the pattern is a container with no network, a read-only copy of the tests, a
+CPU and memory limit, and a working directory that is thrown away at the end of the evaluation. The
+test that matters is the negative one: an edit that tries to read the benchmark, the hidden split or
+the budget ledger must fail, and the failure must be recorded. If the sandbox cannot refuse that
+access, the gate of the previous section is decoration.
+
+\section{What must never be automatic}
+
+The distinction this family needs is not between safe and dangerous edits. It is between the objects
+inside the search and the objects outside it. \tabref{tab:16-reach} draws the line: what a
+self-modifying agent may change, and what stays outside its reach.
+
+\begin{table}[H]
+\centering
+\caption{What a self-modifying agent may change and what must stay outside its reach. The right-hand
+column is the control that the record's systems place outside the loop [23][24][25][27], and why.}
+\label{tab:16-reach}
+\begingroup\small\hyphenpenalty=10000
+\begin{tabularx}{\textwidth}{@{}P{1.05in} P{1.3in} P{1.7in}@{}}
+\toprule
+\textbf{Object} & \textbf{Who may change it} & \textbf{Why it stays there} \\
+\midrule
+prompt and control code & the loop, one edit per round [23][24] & this is the search space; nothing is lost by letting the search move it \\
+tools and context management & the loop [23] & reported as what emerged from the search \\
+the benchmark and its tests & outside, fixed for the run [23][24] & a scorer the loop can rewrite is a scorer the loop will win \\
+the hidden evaluation & outside, scored once [27] & the only measurement the search cannot see \\
+the budget and the clock & outside, set before the run & a loop that can extend its own cap has no stopping rule \\
+the archive of parents & outside, append-only & overwriting the parent removes the way back \\
+release to a user & outside, a person & passing a benchmark is not a review \\
+\bottomrule
+\end{tabularx}
+\endgroup
+\end{table}
+
+Three of those rows are the ones to defend in a design review, and each has a failure that is easy to
+picture. The verifier\idx{verifier} is the first: a loop with write access to its benchmark improves
+its score by editing the scorer. The budget\idx{budget} is the second: the eight-day run of AIDE$^2$
+[27] is the recorded scale, and a loop that can raise its own iteration cap or its own wall-clock
+limit has no stopping rule at all; the cap has to be set outside the sandbox before the run, charged
+as samples are spent, and refused when it would be passed. The rollback\idx{rollback} is the third:
+archived self-modification is safe only if the archive is append-only, because the parent staying
+in it is what makes a bad child a dead end rather than a lost system. An implementation that
+overwrites the incumbent has a rollback only in the sense that a backup exists somewhere.
+
+A fourth row is not a control on the loop but a boundary around it. A change that passes a benchmark
+has not been reviewed by a person; it has passed a benchmark. The gap between those two sentences is
+where a self-editing system needs a human in the path, and it is the one row of the table that the
+record's systems do not close for the reader.
+
+\section{What the record settles}
+
+The evidence here is real and shallower than it reads. The Darwin G\"odel Machine reports mechanisms
+that emerged from its search [23]; that is a qualitative report of what the archive contained, not a
+measured effect. ADAS reports that discovered agents outperform hand-designed baselines and transfer
+across domains and model backbones [25], and AIDE$^2$ reports seven improvements in an eight-day run
+that generalised to four held-out benchmarks [27]. SICA is described as an agent that edits its own
+codebase and validates the result on benchmarks [24]. None of these is a claim about a domain the
+search did not touch unless the hidden evaluation makes it one, and the one system that names a held-out
+check is AIDE$^2$ [27].
+
+Two limits follow. First, the benchmark ceiling of the previous section: the archive improves the
+agent on the benchmark, and the verifier's knowledge bounds how far that carries [26]. Second, an
+archived self-modification is a change to a program, and a program that writes programs is as strong
+as the scorer that accepts its output. A reader who adopts this family should adopt the gate, the
+sandbox and the three external controls before adopting the search, because the search is the part
+that is cheap to copy and the controls are the part that makes the result mean anything.
+
+\begin{pitfall}
+If the agent's code contains the benchmark loader, the accepted change set contains a change to the
+loader. Pin the benchmark and the hidden split by hash outside the sandbox, run the evaluation
+read-only, and refuse any candidate that tries to open them. A gate the search can rewrite is not a
+gate: it is a second objective.
+\end{pitfall}
+
+\begin{takeaway}
+\begin{itemize}
+\item The Darwin G\"odel Machine archives coding agents and validates each change on coding benchmarks, reporting improved code-editing tools, long-context window management and peer-review mechanisms [23]; SICA edits its own codebase [24]; ADAS lets a meta agent programme agents into an archive [25]; AIDE$^2$ keeps changes that perform best on hidden evaluations [27].
+\item The archive is the rollback only if it is append-only: the parent stays, and a bad child is a dead end.
+\item A benchmark gate admits or refuses a candidate; the archive climbs toward what the gate rewards and stops, or slides, when the gate is imperfect [26].
+\item The sandbox is part of the loop: capped input, a compile check, an isolated child process and a timeout return a refused candidate instead of stopping the search.
+\item The verifier, the budget, the rollback and the release stay outside the loop's reach.
+\end{itemize}
+\end{takeaway}
+
+\begin{exercises}
+\exercise{ex:16-1}{Match each system to what it adds: (a) an archive of coding agents validated on coding benchmarks [23]; (b) a coding agent that edits its own codebase [24]; (c) a meta agent that programmes new agents into an archive [25]; (d) an agent that keeps the self-edits that perform best on hidden evaluations [27].}
+\exercise{ex:16-2}{A self-editing agent proposes a change that raises the benchmark score from 0.61 to 0.68 and also edits the benchmark loader. Name the control that must refuse it, and the two properties of the refusal that make it a control rather than a judgement.}
+\exercise{ex:16-3}{The archive is described as the rollback. Explain the one implementation choice that makes that true and give the counter-example.}
+\exercise{ex:16-4}{The AIDE$^2$ run is reported as seven successive improvements in eight days, generalising to four held-out benchmarks [27]. Name the one thing in that sentence the other three systems do not report, and why it changes what the result establishes.}
+\exercise{ex:16-5}{A loop is given authority to raise its own iteration cap when a benchmark score is improving. Which of the three mandatory controls does it break, and what does the failure look like after a week?}
+\exercise{ex:16-6}{List the four checks that \code{evaluate} in \code{code/evolve.py} applies before a candidate can score, and say what each one prevents.}
+\end{exercises}

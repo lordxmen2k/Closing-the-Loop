@@ -1,0 +1,21 @@
+\begin{listingpanel}{code/bootstrap.py  /  lines 115--129}
+\begin{Verbatim}[numbers=left, firstnumber=115, numbersep=6pt,
+  xleftmargin=2.1em, fontsize=\fontsize{7.3}{9.0}\selectfont,
+  breaklines, breakanywhere, breaksymbolleft={}]
+def sample_round(policy: Callable[[Item], str], items: Sequence[Item],
+                 verifier: Verifier, samples_per_prompt: int,
+                 rng: random.Random) -> tuple[list[tuple[Item, str]], int]:
+    """Draw samples_per_prompt answers per item; keep the verified ones."""
+    order = list(items)
+    rng.shuffle(order)
+    accepted: list[tuple[Item, str]] = []
+    n_sampled = 0
+    for item in order:
+        for _ in range(samples_per_prompt):
+            candidate = policy(item)
+            n_sampled += 1
+            if verifier(item, candidate):
+                accepted.append((item, candidate))
+    return accepted, n_sampled
+\end{Verbatim}
+\end{listingpanel}

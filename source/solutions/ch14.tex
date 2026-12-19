@@ -1,0 +1,28 @@
+\solution{ex:14-1}{At least one case raised \code{ZeroDivisionError}. The child caught the exception, the
+evaluator recorded the name in the error field and scored the case as no hit, and \code{ok} true says the
+evaluator itself ran and returned a verdict. A search that reads only the score counts a candidate at
+0.0 and discards it: the right ranking, but the run log then cannot distinguish a program that crashed
+from one that answered wrongly.}
+
+\solution{ex:14-2}{Cap, parse, child. The length cap is a comparison on the string; \code{compile} parses it;
+the child is a subprocess with a one-second timeout. The cheap refusals go first because a program that
+fails either never costs a process, and the caps bound what the expensive step is asked to run.}
+
+\solution{ex:14-3}{$24.0000000005 - 24 = 5\times 10^{-10}$, which is within the $10^{-9}$ tolerance, so it
+counts as a hit; $24.00000002 - 24 = 2\times 10^{-8}$, which is twenty times the tolerance, so it does
+not. The check is \code{abs(row - case.expected) <= 1e-9}.}
+
+\solution{ex:14-4}{A chain of conditionals that returns 3, 3, 8, 24, 15 and 0 for the six input pairs of
+\code{TARGET_CASES}, by any test it likes, scores 1.0 without containing a multiplication. It is defeated
+by scoring on held-out inputs drawn from the same range: the lookup has no answer for them, while
+\code{a*b+a} does.}
+
+\solution{ex:14-5}{The hostile-import check still applies unchanged, because it asserts an outcome --- zero
+score, an error, under 2.5 seconds against a 0.5 second timeout --- and not which guard fired. The row on
+reaching the host would change from four names in a builtins dictionary to a container run with the
+error or a timeout recorded; the per-case \code{try} lives inside the child and is unaffected.}
+
+\solution{ex:14-6}{The worst case per sample rises from one second to sixty, so a search of 150 samples
+$\times$ 1 s becomes about 9,000 s, two and a half hours, if every candidate hangs. The timeout is the
+evaluator's only bound on how long one candidate can hold the search; raising it lets a slow program be
+archived, and time becomes part of what the score has to account for.}

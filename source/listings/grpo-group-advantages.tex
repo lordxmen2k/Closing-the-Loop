@@ -1,0 +1,20 @@
+\begin{listingpanel}{code/grpo.py  /  lines 43--56}
+\begin{Verbatim}[numbers=left, firstnumber=43, numbersep=6pt,
+  xleftmargin=2.1em, fontsize=\fontsize{7.3}{9.0}\selectfont,
+  breaklines, breakanywhere, breaksymbolleft={}]
+def group_advantages(rewards: Sequence[float], eps: float = 1e-6) -> list[float]:
+    """The group mean is the baseline; divide by the group std plus eps.
+
+    The std is the population std (divide by n), and a zero-variance
+    group returns zeros rather than dividing a zero by eps.
+    """
+    if not rewards:
+        raise ValueError("an empty group has no advantages")
+    n = len(rewards)
+    mean = sum(rewards) / n
+    std = math.sqrt(sum((r - mean) ** 2 for r in rewards) / n)
+    if std == 0.0:
+        return [0.0] * n
+    return [(r - mean) / (std + eps) for r in rewards]
+\end{Verbatim}
+\end{listingpanel}

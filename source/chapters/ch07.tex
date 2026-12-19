@@ -1,0 +1,200 @@
+\chapter{Filter, Then Fine-Tune}
+\label{ch:07}
+\chapterlead{This is the smallest loop that changes a model's weights: sample candidates, keep the ones a verifier accepts, deduplicate them, fine-tune on what remains, and score on a split the filter never saw. After this chapter you can read a round as an arithmetic object, price it before running it, and say which part of the round the budget bought.}
+
+\section{The loop the two papers describe}
+
+STaR \idx{STaR} is the paper that made the pattern look obvious in retrospect. A model generates
+rationales for a large set of questions, the rationales that led to correct answers are kept, the
+model is fine-tuned on them, and the round repeats [11]. On CommonsenseQA the authors report a gain
+of 35.9 per cent over a few-shot baseline and 12.5 per cent over a model fine-tuned to predict
+answers directly, with performance comparable to a model 30 times larger: 72.5 per cent against
+73.0 per cent [11]. STaR's own addition is a retry. A failed sample is regenerated with the correct
+answer supplied in the prompt, so that a rationale for the right answer exists and can enter the
+training set [11]. The filter keeps the answer; the retry keeps the reasoning that reached it.
+
+ReST-EM \idx{ReST-EM} restated the same loop as expectation--maximisation on a binary reward:
+generate samples, filter them by correctness, fine-tune, repeat a few times [12]. On MATH and APPS
+with PaLM-2 its authors report that the method scales favourably with model size and surpasses
+fine-tuning on human-written data alone [12]. Read the two papers together and the family's
+character is fixed: no critic, no reference model, no policy gradient. A round is a sampling pass, a
+filter, a deduplication, a supervised fine-tune and a score [12].
+
+That simplicity is why the family is the right place to start Part~II. Every other weight-updating
+loop adds machinery --- an advantage estimate, a clip, a KL term, a second network --- and the
+machinery is easier to trust once the unadorned round is clear. It is also the one family whose
+per-round cost a reader can compute on the back of an envelope before spending anything.
+
+\section{One round in code}
+
+\code{code/bootstrap.py} is the loop in toy form: a policy that answers from a table of weights, a
+deterministic verifier, and a round that samples, verifies, deduplicates, fine-tunes and scores.
+The sampling step is the first function of the round.
+
+\listing{bootstrap-round}
+
+Read the function as a bill. For every item, the inner loop draws \code{samples_per_prompt}
+candidates and increments \code{n_sampled} before it asks the verifier anything, so the charge is
+the same whether a candidate passes or fails. \code{accepted} collects the pairs that pass, and the
+ratio of the two lists is the yield of the round: the fraction of what was paid for that becomes
+training data. The function returns both lists because both are needed later --- the pairs for the
+fine-tune, the count for the guard.
+
+The guard is in \code{run_bootstrap}, and it is the harness of Part~I wearing different clothes.
+The expected charge is \code{samples_per_prompt} times the number of items, and the round raises
+\code{ValueError} if the count it charged is anything else, or if it disagrees with a declared
+budget. A round whose spend is not fixed in advance has no budget to be compared at, so the guard
+refuses the comparison pre-emptively. The code's own opening paragraph states the same rule in one
+line: nothing is learned from an unverified sample, and every round charges the same sample budget.
+
+\listing{bootstrap-dedup}
+
+This is the deduplication \idx{deduplication} step, the one a reader who is new to
+the family tends to skip, and the one that decides whether a round teaches the policy a solution or
+a habit. Every candidate is
+normalised first --- whitespace collapsed, case lowered, ends stripped --- so that \code{"8"} and
+\code{" 8 "} are one answer rather than two. The first occurrence is kept and the count of drops is
+returned, so the run record can show how much of the accepted set was repetition. The fine-tune
+uses the same rule: each distinct prompt--answer pair counts once, which is why a duplicate-heavy
+round cannot outvote a varied one. Duplication is not a cosmetic problem. A policy that has learned
+one answer to one prompt will produce that answer many times, the filter will accept it many times
+if it is correct, and a training set built without deduplication will be dominated by the few
+prompts that were already easy.
+
+\figref{fig:finetune-round} is the round drawn as a chain, with the cost written under the sampling
+step and the loop back to the start. The fine-tune box is outlined because it is the only stage that
+moves the weights; the evaluation box says dev split only, because the hidden split is opened once
+per arm and never inside a round.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_finetune_round.pdf}
+\caption{One round of filter and fine-tune: sample, verify, dedupe, fine-tune, evaluate, with the
+cost of the round written under the sampling step. The fine-tune is the only box that moves the
+weights; the evaluation is on the dev split, so the round cannot select against the split that will
+score it.}
+\label{fig:finetune-round}
+\end{figure}
+
+\section{The cost shape}
+
+The record states the cost of this family in one line: samples per prompt times prompts per round,
+plus the fine-tune [12]. Multiply it out and the first term is the one that grows quietly. A hundred
+prompts at eight samples is eight hundred completions a round; three rounds are 2,400 before the
+fine-tunes are counted, and the evaluation is a third term charged every round the dev split is
+scored. 
+
+The fine-tune is a fixed cost per round rather than a per-sample one, which is why the record names
+parameter-efficient \idx{parameter-efficient fine-tuning} tuning as what keeps a round short [12]. The arithmetic is the same in every
+tuning method: the optimiser state and the gradient step are paid over the parameters that are
+updated, once per round, so a method that updates fewer parameters lowers the second term of the
+cost for every round in the plan --- and a round that is cheap enough to repeat is the only kind
+that can be run three times. A full fine-tune makes a round long enough that the three-round plan
+of Part~I is usually cut to one, which is a poor trade: the record's own multi-round figure is the
+reason to run a second round at all [2].
+
+\begin{table}[H]
+\centering
+\caption{The five stages of a round of filter and fine-tune, what each consumes, and the failure
+each can hide. The middle column is the term of the cost shape; the right column is what a run
+record has to catch.}
+\label{tab:07-round}
+\begingroup\small\hyphenpenalty=10000
+\begin{tabularx}{\textwidth}{@{}P{0.85in} P{1.5in} P{1.65in}@{}}
+\toprule
+\textbf{Stage} & \textbf{What it consumes} & \textbf{What it can hide} \\
+\midrule
+Sample & samples per prompt, times prompts & a budget that drifts between rounds \\
+Verify & one check per candidate & a verifier that accepts a wrong answer \\
+Dedupe & one pass over the accepted set & repetition counted as evidence of frequency \\
+Fine-tune & one training run & a round too long to repeat \\
+Evaluate & a dev score per round & a score taken on the split the filter selected against \\
+\bottomrule
+\end{tabularx}
+\endgroup
+\end{table}
+
+\tabref{tab:07-round} is the cost shape with its failure modes attached. The two rows worth
+watching are the one where the budget drifts and the one where the verifier is wrong. The guard in
+\code{bootstrap.py} closes the first by refusing a round whose charge is not the declared one. The
+second has no guard in the code, because the code cannot know: the verifier it is handed is assumed
+to be right, exactly as the two papers assume ground truth [11][12]. That assumption is the family's
+whole exposure. An exact-match verifier with a careless normaliser will reject the right answer for
+a trailing space; a lenient one will accept a wrong answer that happens to share the surface form.
+Either error is inside the filter, and the fine-tune trains faithfully on what the filter let
+through.
+
+\section{Where the round leaks}
+
+Three leaks are worth naming, because all three show up in a metric the loop is not optimising. The
+first is the yield. If a prompt's candidates all fail, the prompt contributes nothing to the
+fine-tune; a loop run for several rounds therefore drifts towards the prompts the policy can already
+half-solve, and the hardest items never enter the training set. The second is duplication, which the
+dedupe count makes visible and which a round cannot fix after the fact. The third is the score. The
+dev pass@1 of a round is measured on the split the filter selected against, so it is a training
+signal as much as a measurement, and the number that decides whether the round helped is the one
+taken on the hidden split afterwards.
+
+None of this makes the family a poor choice. It is the cheapest weight-updating loop in the book,
+it needs no reward model, and its per-round arithmetic is transparent. The family's variants are
+worth knowing for exactly the reason that they change one line of the same skeleton. STaR adds the
+retry for failures [11]; SPIN replaces the filter with a preference objective in which human targets
+are positives and the model's own earlier completions are negatives [13]; self-rewarding replaces the
+verifier with a judge, at which point the hidden-anchor audit stops being optional [19]. Group-relative
+policy optimisation, the subject of the next chapter, makes the more interesting change: instead of a
+hard filter, it keeps every sample and weights it by how well it did against its siblings, so a
+failed sample still contributes a negative gradient [32].
+
+\begin{pitfall}
+\begin{itemize}
+\item A filter that is not normalised will count \code{"8"} and \code{" 8 "} as two answers, and a
+duplicate-heavy round will outvote a varied one in the fine-tune.
+\item The verifier is ground truth inside this loop. A careless exact match or a lenient one trains
+the policy on the error faithfully; there is no audit inside the round that can catch it.
+\item A prompt whose candidates all fail contributes nothing, so the training set narrows towards
+what the policy already half-solves, round after round.
+\item The dev score of a round is a selection signal, not a measurement. Only the hidden split, scored
+once, says whether the round helped.
+\end{itemize}
+\end{pitfall}
+
+\section{What the reader can now do}
+
+A reader who has followed the round can write it: sample, verify, deduplicate, fine-tune, score, with
+a guard that refuses any round whose sample budget differs from the declared one. The two listings are
+the whole of it. Run \code{code/bootstrap.py selftest} to see the guard raise, the dedupe count add
+up, and the dev score rise while staying below one; the demo prints the round record for a short run.
+The fine-tune in the real loop is an \code{SFTTrainer} or an equivalent, and the toy table in the
+repository is only the policy and verifier made cheap enough to run offline.
+
+\begin{takeaway}
+\begin{itemize}
+\item STaR and ReST-EM are one loop: sample, filter by a verifier, fine-tune, repeat; STaR adds a
+retry that supplies the correct answer so a failed sample can still yield a rationale [11][12].
+\item The cost of a round is samples per prompt times prompts per round, plus the fine-tune, plus
+the evaluation [12]; parameter-efficient tuning is what keeps that second term short enough for
+several rounds [12].
+\item Deduplicate before the fine-tune: normalise, keep the first copy, record the drops. Each
+distinct prompt--answer pair counts once [11][12]. The \idx{fine-tuning} step is supervised on those
+pairs alone.
+\item A matched-budget guard refuses a round whose charge differs from the declared budget, which is
+what makes two rounds comparable at all.
+\item The verifier is the ceiling of the family, and nothing inside the round audits it.
+\end{itemize}
+\end{takeaway}
+
+\begin{exercises}
+\exercise{ex:07-1}{A loop runs three rounds over 2,000 prompts at 8 samples per prompt. Using the
+cost shape, how many completions are drawn across the three rounds, and which term of the cost does
+not change when the prompt count is cut in half?}
+\exercise{ex:07-2}{The accepted answers in a round are \code{["7", "8", " 8 ", "9", " 7 "]}. How
+many survive a dedupe, how many are dropped, and what does the answer say about a policy that
+repeats itself?}
+\exercise{ex:07-3}{Why does the fine-tune count each distinct prompt--answer pair once rather than
+every accepted sample? Give the round that would go wrong if it did not.}
+\exercise{ex:07-4}{In STaR, a sample fails the verifier. Describe what the retry adds to the training
+set and what the original rejected sample would have contributed instead [11].}
+\exercise{ex:07-5}{A colleague runs the full fine-tune each round and cuts the plan to one round for
+time. Which term of the cost shape are they trying to avoid, and what does the record say that plan
+forgoes [2]?}
+\end{exercises}

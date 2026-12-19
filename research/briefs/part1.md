@@ -22,8 +22,8 @@ typing code.
 5. `source/preamble.tex` — the macros and environments available.
 ## The chapters and what each must do
 
-**ch01 "The Loop in Four Stages"** — Part I opens here, so `\part{Measure Before You Loop}` goes in this
-file. Define the loop as four processes (data acquisition, data selection, model optimisation, inference
+**ch01 "The Loop in Four Stages"** — already written. The `\part` command for this part is placed in
+`source/body.tex`; do **not** write a `\part` in any chapter file. Define the loop as four processes (data acquisition, data selection, model optimisation, inference
 refinement) with an evaluation layer across all four, citing [1]. Give the three choices that fix a loop's
 character. State the claim test: a loop announcement must say what is generated, what scores it, what the
 round updates, and what stops it. Place `fig_loop_stages`.

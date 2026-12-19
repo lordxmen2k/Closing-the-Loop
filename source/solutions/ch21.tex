@@ -1,0 +1,9 @@
+\solution{ex:21-1}{Wrong answers are the 0.80 of the items that are not correct, and answers accepted but wrong are 0.94 - 0.20 = 0.74 of the items, so the false-positive rate is 0.74 / 0.80, about 0.93. The failure is judge exploitation, and the anchor audit in the listing reports that rate against the known truth rather than the judge's opinion.}
+
+\solution{ex:21-2}{First, accuracy on a hidden anchor the judge never sees, which in the study stays at 0.20 while the judge's pass rate rises; second, the anchor audit's false-positive rate on known-wrong answers, which falls from 0.719 to 0.012 once the judge commits to its own answer first [9]. Judge pass rising while anchor accuracy is flat means the loop optimised the judge, not the model.}
+
+\solution{ex:21-3}{The confound is a budget mismatch, with attempt inflation if best-of-8 is reported as pass@1 [18]. The harness's budget object charges every sample to its arm and the comparison refuses a difference when the charges differ. The fix is to give both arms the same sample budget and report the paired difference with its interval.}
+
+\solution{ex:21-4}{48.7 / 60 is about 0.81, so the leader has covered roughly 81 per cent of the starter-to-reference distance; 60 - 48.7 = 11.3 points remain to the reference, and no system among the 19 evaluated closes them [17].}
+
+\solution{ex:21-5}{Do not run the round: the scorer is the weak part. Require a hidden-anchor audit of the judge (its pass rate printed against true accuracy on known answers, with the item count) and a sealed split scored once at a matched budget. With forty rounds already spent on the dev set, that dev score is a fit to the training set rather than a measure of generalisation [9][18].}

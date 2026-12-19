@@ -1,0 +1,9 @@
+\solution{ex:11-1}{Nothing in equation~\eqref{eq:11-pref} changes: the objective compares the policy's likelihood of $y^{+}$ with the reference's, and raises the ratio. A preferred-but-wrong completion is still made more likely; the equation has no term that could check it, which is why a preference loop needs a hidden anchor scored by a different instrument.}
+
+\solution{ex:11-2}{The verifier loop: the deterministic checker gives a right-or-wrong signal that costs nothing per sample once written, and a preference loop cannot improve factual correctness. Use the preference signal only for the dimension the checker cannot see, and audit the judge that labels it.}
+
+\solution{ex:11-3}{The discrimination is then close to trivial and the objective pushes the policy towards the demonstrations' style rather than towards quality; because SPIN's optimum is the policy matching the target distribution, a poor demonstration set becomes the fixed point the loop converges on [13]. Refresh or filter the demonstrations rather than running more rounds.}
+
+\solution{ex:11-4}{The hidden anchor accuracy, measured by an instrument that is not the judge, and the judge's false-positive rate on known-wrong anchors — plus the budget, the baseline arm and the split. A rising preference win rate with flat anchor accuracy is the signature of a loop training its own judge.}
+
+\solution{ex:11-5}{The instrument the loop trains against (the judge or preference model) and the instrument the hidden split is scored with (a verifier or independent anchor check). The hidden instrument is the one a reader uses to decide whether the loop helped, because it is the only one the loop cannot see.}

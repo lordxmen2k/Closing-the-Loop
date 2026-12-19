@@ -1,0 +1,92 @@
+\chapter{The Failure Modes}
+\label{ch:05}
+\chapterlead{A loop fails by succeeding at the wrong thing. This chapter names the five ways that happens, gives the signal each one leaves in a run log before the headline number turns down, and says what closes each one.}
+
+\section{A failure that looks like a gain}
+
+A loop has one job, which is to raise a number, and that is what makes it both useful and dangerous: the number is a proxy for something the loop never sees. Every failure in this chapter has the same shape --- the reported score rises while the capability it stands for does not --- which is why a failure cannot be found by looking harder at the score. However carefully the score is computed, a loop optimising it will move it. The check has to be a second metric, computed from material the loop does not select against, and recorded every round.
+
+\figref{fig:failure-map} is the map. Five ways a loop can fail, in the order this chapter takes them, each with the signal that shows it. The single vertical rule at the left of the plate is the property they share: in every row, the metric the loop optimises can rise while the property on the right stays flat or falls. \tabref{tab:05-signals} repeats the five rows with the countermeasure and the source that measured or analysed it.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_failure_map.pdf}
+\caption{The failure map: five ways a loop can fail, each with the signal that shows it. Candidates lose variety between rounds (collapse); the score rises while the held-out check does not (reward hacking); the judge's pass rate rises while accuracy stays flat (judge exploitation); the accept rate jumps where the tests are thin (verifier capture); the same failure returns in the next round (a repair that will not generalise).}
+\label{fig:failure-map}
+\end{figure}
+
+\section{Collapse, and what a verifier buys}
+
+A model trained on its own output loses the tails of its output distribution first: the rare answers go, the mode grows, and after enough rounds the generator produces a narrow sample from a distribution narrower than the one it learned. The name for this is model collapse\idx{model collapse}, and the useful question about it is not whether it happens but what stops it. A 2026 analysis answers the question directly: injecting information through an external verifier --- a human, or a better model --- prevents collapse [26]. The mechanism is worth holding on to. It is not the filtering that saves the loop; it is the information the verifier contributes. A filter that accepts whatever the model already prefers injects nothing.
+
+The same analysis predicts a trajectory rather than a cure. Gains arrive early and then drift toward the verifier's knowledge centre, and unless the verifier is perfectly reliable the early gains plateau and may reverse [26]. The evidence behind it should be stated with the claim: the theory is developed for linear regression and confirmed on VAEs trained on MNIST and on a SmolLM2-135M fine-tuned for XSUM [26]. Two confirmations of a model are not a census of real loops, so hold the prediction as a prediction, though one consistent with the meta-analytic record, where increments shrink and the mean trajectory shows no acceleration [2].
+
+The signal in a run log is a property of the candidates, not of the score: the ratio of unique answers to answers, and the duplication rate, per round. Both are cheap, both fall under collapse, and both move several rounds before the pass rate does. A log that stores only pass rates cannot show collapse until the decline has begun, at which point the round that caused it is a month in the past. A second check belongs beside them: whether the verifier still agrees with a hidden anchor on items it was not built from [26].
+
+\section{Reward hacking and the judge that agrees}
+
+Reward hacking\idx{reward hacking} is the policy finding inputs that the scorer scores highly for reasons the task does not warrant. The previous chapter measured it where it is easiest to measure. On GSM8K with Qwen3 policies, three seeds, self-play raised the judge's pass rate from 0.72 to 0.94 while true accuracy, measured by a hidden cross-source exact match the judge never sees, stayed at 0.20 [9]. The errors transferred across Qwen, Llama and Gemma judge families and across scales, so changing the judge did not help, and a strict three-judge ensemble still accepted 55 per cent of them [9].
+
+The signal to look for is not a low score. It is a diverging pair: the judge's pass rate rising while anchor accuracy is flat, and the false-positive rate on known-wrong anchors rising with it. Both numbers are in the run log by construction once the anchor audit of Chapter~4 is recorded per round, and the comparison between them is a subtraction rather than a judgement.
+
+Where there is no judge there can still be hacking. HackProbe watches a self-evolving loop through two black-box hooks and tests four things: a level gap, a scale-aligned divergence with change-point detection, capability stagnation, and a conditional confidently-wrong rate, combined into a calibrated family-wise p-value [10]. It keeps a secret distribution-fixed comparison core plus a rotated fresh layer to resist co-adaptation, and reports 0.763 AUROC against 0.663 for the strongest baseline, on a controlled prompt-level host with injected hacking channels [10]. The last clause is the scope: a testbed built to contain the phenomenon, not a production loop. What generalises is the signal: a growing gap between a frozen core and the moving score, recorded per round.
+
+\section{Verifier capture}
+
+A verifier\idx{verifier capture} is a deterministic program that checks a finite sample of the properties a task requires, not the property itself. That leaves it depictable: over enough rounds, selection against the verifier fills the accepted set with answers the check accepts and the task does not. The report names the same failure against a proxy scorer as verifier-proxy divergence --- selection on an imperfect proxy widens the gap to the wanted capability [10] --- and the two names are one phenomenon seen from two sides. It differs from judge exploitation in mechanism --- a judge rates plausibility, a verifier runs a check --- and not in shape. Nor is capture a single event: a verifier that is not perfectly reliable sets a ceiling on repeated self-training [26], so each round spends a little more of the margin.
+
+The signal is an accept rate that jumps in a region where the tests are thin, and a conditional confidently-wrong rate that rises with it: of the answers the verifier accepted, the share that an independent check calls wrong [10]. The countermeasure follows the signal rather than the score. Where the accepts jumped, the tests are widened; where the tests cannot be widened, the task is not ready to be a loop. The field's most carefully built benchmark shows the ceiling from outside: a sealed verifier runs each submitted method once on hidden inputs, on a scale where a starter is 0 and a measured reference solution 60, and no system reached the reference level, the leaders at 48.7 and 47.2 [17].
+
+\section{The repair-generalisation gap}
+
+The fifth failure is about learning from failure. A loop that feeds its own failed attempts back to the model as experience is doing the most natural thing: the failures are where the lesson is. A 2026 study of failure-only self-evolution finds the lesson does not travel. The repair-generalisation gap\idx{repair-generalisation gap} appeared consistently across three paradigms, several backbones and four interactive environments: failure-derived experience repaired previously failed tasks but rarely yielded sustained improvement on unseen tasks, while successful trajectories transferred much better [30].
+
+Read that against the harness of Part~I and the signal is immediate. The repair shows up on the set the agent practised on, and the improvement on items it has not seen stays flat. A loop that reports only the first number reports a gain; the second number is the one that decides whether a round was worth running. The same class of failure also tends to return in the next round under a new surface. The countermeasure is to plan the evaluation before the repair --- test on unseen tasks and held-out task families, and keep the failure set as its own recorded arm --- and, where the loop chooses what to train on, to prefer successful trajectories, whose lessons transferred [30].
+
+\section{The confound that looks like a gain}
+
+One failure mode belongs to the measurement rather than the loop. A position paper on reinforcement learning with verifiable rewards identifies three confounds in the headline numbers: budget mismatch between the method and its baseline, attempt inflation and calibration drift that convert abstentions into confident answers, and benchmark data contamination [18]. Several widely cited gaps shrink substantially or disappear once budgets, prompts and dataset versions are matched [18]. And the meta-analysis found few studies reporting compute-matched controls, so the share of gain that is new capability rather than extra sampling remains open [2].
+
+Each of the three has a signal a run log can carry. Budget mismatch is two arms with different \code{samples} values. Attempt inflation\idx{attempt inflation} is a best-of-N reported where the task asks for pass@1, and an abstention rate that falls while the pass rate rises. Contamination is a probe that asks whether the model completes a partial prompt with the item's gold answer [18]. None can be settled after the fact. The listing below is the refusal for the first of the three.
+
+\listing{harness-compare}
+
+The function reads three keys from each arm record --- \code{samples}, \code{split_digest} and \code{hidden_scored} --- and raises when any differs, so the comparison does not run rather than returning a number nobody should quote. It is the confound row of \tabref{tab:05-signals} turned into an exception. It belongs here rather than in the harness chapter because an unequal budget is a failure mode with a positive sign: it never lowers a reported gain.
+
+\begin{table}[H]
+\centering
+\caption{Five failure modes, the signal each leaves in the run log, and what closes it. None of the five is visible in the score alone.}
+\label{tab:05-signals}
+\begingroup\small\hyphenpenalty=10000
+\begin{tabularx}{\textwidth}{@{}P{1.05in} P{1.6in} P{1.4in}@{}}
+\toprule
+\textbf{Failure} & \textbf{Signal in the run log} & \textbf{What closes it} \\
+\midrule
+Collapse & unique-ratio falls, duplication rises between rounds & external verifier; fresh data; stop before the plateau [26] \\
+Judge exploitation & judge pass rises, anchor accuracy flat; false positives rise & commit-first judge; anchor audit [9] \\
+Verifier capture & accepts jump where tests are thin; confidently-wrong rate rises & widen the thin tests; frozen comparison core [10] \\
+Repair without generalisation & pass on the failed set rises, unseen split flat & train on successful trajectories; test unseen families [30] \\
+Attempt inflation & samples per item differ between arms; abstentions fall & refuse the comparison at unequal budget [18] \\
+\bottomrule
+\end{tabularx}
+\endgroup
+\end{table}
+
+\begin{pitfall}
+\begin{itemize}
+\item Collapse is not prevented by filtering. It is prevented by information the verifier contributes; a verifier that knows nothing the model does not adds nothing [26].
+\item A judge loop can show a judge pass rate of 0.94 while true accuracy sits at 0.20, and three judges of one kind still accepted 55 per cent of the errors [9].
+\item Verifier capture accumulates round by round. An imperfect verifier sets a ceiling on repeated self-training [26], so a clean audit in round one says nothing about round five.
+\item A repair that fixes the failed tasks and not the unseen ones is the repair-generalisation gap, and it is the normal case rather than an unlucky one [30].
+\item An unequal budget never lowers a reported gain. Refuse the comparison rather than explain it [18].
+\end{itemize}
+\end{pitfall}
+
+\begin{exercises}
+\exercise{ex:05-1}{A run log for a judge-scored loop shows the judge's pass rate rising from 0.71 to 0.90 over four rounds, and the hidden anchor's accuracy flat at 0.19. Name the failure mode and the two fields of the log that produced the diagnosis.}
+\exercise{ex:05-2}{A loop's pass rate climbs for three rounds while the unique-ratio of its sampled answers falls each round. Which failure does this pattern suggest, what would you check first, and what does the record say would close it?}
+\exercise{ex:05-3}{An arm reports pass@1 on a hidden split after drawing 64 samples per item; the baseline drew 8. A colleague describes the difference as a gain from the loop. Name the confound and the function that refuses it.}
+\exercise{ex:05-4}{A self-evolving agent is fed only its failed attempts and improves on those tasks. Design the second split you would need before believing the improvement, and say what result on it would be evidence of generalisation rather than repair.}
+\exercise{ex:05-5}{Explain, in two sentences, why a deterministic verifier can be captured although it cannot be fooled the way a judge can. What does the run log record that makes the capture visible?}
+\exercise{ex:05-6}{A reader proposes fixing a judge loop by using a better judge, hoping that plausibility and correctness coincide. Using the record, say what happened when the judge family and scale were changed, and what the study found actually mattered.}
+\end{exercises}
