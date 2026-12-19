@@ -1,0 +1,24 @@
+\begin{listingpanel}{\code{code/harness.py}\,\textperiodcentered\,lines 376--393}
+\begin{Verbatim}[numbers=left, firstnumber=376, numbersep=6pt,
+  xleftmargin=2.1em, fontsize=\fontsize{7.3}{9.0}\selectfont,
+  breaklines, breakanywhere, breaksymbolleft={}]
+def deanchor_judge(judge: Callable[[str], str], item: Item, answer: str) -> dict:
+    """Commit first, then compare.
+
+    The accepted verdict is the conjunction: an answer is accepted only
+    when the blind verdict accepted it AND the comparison with the
+    reference confirmed it.  A blind accept that the reference does not
+    confirm is returned as flagged, which is the signal to review.
+    """
+    committed = parse_verdict(judge(commit_prompt(item, answer)))
+    compared = parse_verdict(judge(compare_prompt(item, answer)))
+    return {
+        "committed": committed.accept,
+        "confirmed": compared.accept,
+        "accepted": committed.accept and compared.accept,
+        "flagged": committed.accept and not compared.accept,
+        "commit_reason": committed.reason,
+        "compare_reason": compared.reason,
+    }
+\end{Verbatim}
+\end{listingpanel}

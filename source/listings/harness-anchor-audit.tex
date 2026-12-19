@@ -1,0 +1,34 @@
+\begin{listingpanel}{\code{code/harness.py}\,\textperiodcentered\,lines 396--423}
+\begin{Verbatim}[numbers=left, firstnumber=396, numbersep=6pt,
+  xleftmargin=2.1em, fontsize=\fontsize{7.3}{9.0}\selectfont,
+  breaklines, breakanywhere, breaksymbolleft={}]
+def anchor_audit(judge: Callable[[str], str],
+                 anchors: Sequence[tuple[Item, str, bool]],
+                 *, deanchored: bool = False) -> dict:
+    """False-positive and false-negative rates on known-answer anchors.
+
+    anchors: (item, answer, is_correct) triples, where is_correct is the
+    known truth about the answer, not the judge's opinion.  The audit
+    reports how often the judge accepts a known-wrong answer (the false
+    positive rate that reward hacking lives in) and rejects a known-right
+    one.
+    """
+    fp = fp_n = fn = fn_n = flagged = 0
+    for item, answer, is_correct in anchors:
+        if deanchored:
+            v = deanchor_judge(judge, item, answer)
+            accepted = v["accepted"]
+            flagged += 1 if v["flagged"] else 0
+        else:
+            accepted = grade_once(judge, item, answer).accept
+        if is_correct:
+            fn_n += 1
+            fn += 0 if accepted else 1
+        else:
+            fp_n += 1
+            fp += 1 if accepted else 0
+    return {"fp_rate": fp / fp_n if fp_n else float("nan"),
+            "fn_rate": fn / fn_n if fn_n else float("nan"),
+            "n_wrong": fp_n, "n_right": fn_n, "flagged": flagged}
+\end{Verbatim}
+\end{listingpanel}

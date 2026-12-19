@@ -1,0 +1,21 @@
+\begin{listingpanel}{\code{code/harness.py}\,\textperiodcentered\,lines 199--213}
+\begin{Verbatim}[numbers=left, firstnumber=199, numbersep=6pt,
+  xleftmargin=2.1em, fontsize=\fontsize{7.3}{9.0}\selectfont,
+  breaklines, breakanywhere, breaksymbolleft={}]
+class Budget:
+    """A sample budget in items.  Every scored sample is charged here."""
+    max_samples: int
+    spent: int = 0
+
+    def charge(self, n: int = 1) -> None:
+        if self.spent + n > self.max_samples:
+            raise BudgetExceeded(
+                f"asked for {n} more samples with "
+                f"{self.max_samples - self.spent} left")
+        self.spent += n
+
+    @property
+    def left(self) -> int:
+        return self.max_samples - self.spent
+\end{Verbatim}
+\end{listingpanel}

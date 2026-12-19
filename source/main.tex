@@ -1,0 +1,40 @@
+% =====================================================================
+%  Closing the Loop: A Primer of Iterative Self-Improvement
+%  Gerald Enrique Nelson Mc Kenzie - Tico Internet LLC - 2026 First Edition
+%  Master file. Typeset with XeLaTeX; index built with makeindex.
+% =====================================================================
+\documentclass[11pt,twoside,openany]{book}
+
+\input{preamble}
+\input{generated}
+
+\begin{document}
+
+% ---- front cover: page 1, full bleed --------------------------------
+\setcounter{page}{1}
+\IfFileExists{../figures/cover_front.pdf}{\fullbleed{../figures/cover_front.pdf}}{}
+\thispagestyle{empty}
+\null
+\newpage
+
+% ---- front matter: roman folios -------------------------------------
+\pagenumbering{roman}
+\pagestyle{fancy}
+\input{frontmatter}
+
+% ---- body: arabic folios ---------------------------------------------
+\clearpage
+\pagenumbering{arabic}
+\input{body}
+
+% ---- back matter ------------------------------------------------------
+\input{backmatter}
+
+% ---- back cover: final page, full bleed --------------------------------
+\clearpage
+\IfFileExists{../figures/cover_back.pdf}{\fullbleed{../figures/cover_back.pdf}}{}
+\thispagestyle{empty}
+\null
+\ClearShipoutPictureBG
+
+\end{document}

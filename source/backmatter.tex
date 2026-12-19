@@ -1,0 +1,194 @@
+% =====================================================================
+%  Closing the Loop
+%  Back matter: appendix A (running the code), appendix B (solutions),
+%  what's next, glossary, sources, further reading, index,
+%  acknowledgments, about the author, colophon.
+% =====================================================================
+
+\appendix
+
+% ---- Appendix A: running the code --------------------------------------
+\chapter{Running the Code}
+\label{app:code}
+\markboth{Appendix A. Running the Code}{Appendix A. Running the Code}
+
+Every technique in this book is paired with a module in the repository's
+\code{code/} directory. Each module is standard-library Python, each has a
+\code{selftest} that runs offline, and the tests are in \code{code/tests/}.
+Model calls are passed in as ordinary callables, so the same code runs in the
+selftest, against a local model and against a remote API without changing the
+module under test.
+
+\begin{verbatim}
+python3 code/harness.py selftest     # Part I
+python3 code/harness.py demo         # a matched two-arm comparison
+python3 -m unittest discover -s code/tests -p "test_*.py"
+\end{verbatim}
+
+Where a loop needs a GPU or an API key, the readme names the module, and the
+selftest exercises the bookkeeping without spending the budget. Nothing in
+the book reports a run of the repository's own as evidence; the code exists so
+that the reader can run a run and see what the harness says about it.
+
+% ---- Appendix B: solutions ---------------------------------------------
+\chapter{Solutions to the Exercises}
+\label{app:solutions}
+\markboth{Appendix B. Solutions}{Appendix B. Solutions}
+
+\textbf{Note.} The label in each solution matches the exercise it answers. The
+solutions are short on purpose: where an exercise asks for a number, the
+solution gives the number and the check that produced it.
+
+\newcommand{\solutionschapter}[2]{%
+  \IfFileExists{solutions/#1}{%
+    \par\addvspace{10pt}%
+    \noindent{\sffamily\bfseries\color{accent}Chapter~#2\par}%
+    \noindent{\color{rule}\rule{\textwidth}{0.4pt}}\par\vspace{2pt}%
+    \input{solutions/#1}}{}}
+\solutionschapter{ch01}{1}
+
+% ---- What's Next --------------------------------------------------------
+\chapter*{What's Next}
+\addcontentsline{toc}{chapter}{What's Next}
+\markboth{What's Next}{What's Next}
+
+Two things in this field are unfinished as the book goes to press, and both
+are measurement problems rather than loop problems. The first is the sealed
+evaluation: a benchmark that scores a system's final artifact once, on tasks
+it has not seen, with a budget it has to declare. RSI-Exam is the most
+ambitious attempt so far, and its own leaderboard is the finding --- the
+strongest systems sit in the high forties, and none reaches the reference
+level set for the benchmark [17]. A field that learns to accept that number
+will have learned something this book argues for on every page.
+
+The second is the shared record of failure. Every negative result quoted in
+these chapters was published as a paragraph inside a positive result. A public
+dataset of loop runs that did not improve, each with the metric that showed
+it, would do more for the next cohort of practitioners than another loop
+variant. The open opportunity named in the research behind this book is
+exactly that artifact, and it is the one a reader of this book is best placed
+to contribute.
+
+% ---- Glossary -----------------------------------------------------------
+\chapter*{Glossary}
+\addcontentsline{toc}{chapter}{Glossary}
+\markboth{Glossary}{Glossary}
+
+\begin{description}[style=nextline,leftmargin=0pt,labelwidth=0pt,
+  labelsep=0pt,font=\sffamily\bfseries\small,itemsep=4pt]
+
+\item[\textbf{Baseline, matched budget}] The comparison arm given the same
+number of samples, tokens or GPU-hours as the arm under test. An unmatched
+comparison is not evidence of a gain.
+
+\item[\textbf{Bootstrap interval}] An interval for a statistic obtained by
+resampling the observed items with replacement. It says how much the number
+would move had the sample been drawn again.
+
+\item[\textbf{De-anchoring}] Asking a judge to commit to a verdict before it
+sees the reference answer, then asking it to compare. An accept that the
+comparison does not confirm is flagged.
+
+\item[\textbf{Dev split}] The part of an evaluation set the loop may read,
+tune on and fail on as often as it likes.
+
+\item[\textbf{Hidden split}] The part of the evaluation set the harness holds,
+scored once. Its digest goes into the run log without revealing its items.
+
+\item[\textbf{Judge}] A model used as the scorer when no deterministic
+verifier is available. A judge is a suspect until an anchor audit says
+otherwise.
+
+\item[\textbf{Log-odds}] The natural log of the odds of a correct answer. One
+unit is a large move; the multi-round effect this book quotes is 0.35 [2].
+
+\item[\textbf{Pass@1}] The fraction of items whose single answer was
+accepted. The book's default metric, because it needs no sampling machinery
+to compute or to check.
+
+\item[\textbf{Run log}] The per-round record: dev pass, samples spent, split
+digest, hidden score if opened, tokens, GPU seconds. It is the raw material
+of any honest claim.
+
+\item[\textbf{Verifier}] A deterministic, cheap, hidden check of an answer. A
+loop is only as strong as its verifier, because the verifier is what the
+optimiser actually optimises against.
+
+\end{description}
+
+% ---- Sources ------------------------------------------------------------
+\input{sources_list}
+
+% ---- Further reading ----------------------------------------------------
+\chapter*{Further Reading}
+\addcontentsline{toc}{chapter}{Further Reading}
+\markboth{Further Reading}{Further Reading}
+
+The maps of this field change weekly, which is why a printed book should not
+pretend to be one. The following repositories are maintained, dated in the
+Sources chapter, and more complete than anything a single volume can be:
+the Awesome-RSI list [38], the RSI list of [39], the companion list to the
+agent survey [40], the repository behind the survey this book follows [41],
+and the harness and model-harness co-evolution hub of [42].
+The official code for the methods in Parts~II and~III is linked from the
+same numbered entries: STaR [45], SPIN [46], SPPO [47], Absolute-Zero [8],
+OpenSIR [6], R-Zero [7], SPELL [5], SEAL [14], OpenEvolve [21],
+ShinkaEvolve [22], Darwin Gödel Machine [23], SICA [24] and ADAS [25].
+The serving and training stack the loops run on is in [32], [33], [51],
+[52], [53], [54], [55], [56] and [57]. A reader who wants to go further than
+this primer should read two of the curated lists on the same day, then open
+the official implementation, then run the harness here against their own
+scorer.
+
+% ---- Index --------------------------------------------------------------
+\phantomsection
+\addcontentsline{toc}{chapter}{Index}
+\markboth{Index}{Index}
+\printindex
+
+% ---- Acknowledgments ----------------------------------------------------
+\chapter*{Acknowledgments}
+\addcontentsline{toc}{chapter}{Acknowledgments}
+\markboth{Acknowledgments}{Acknowledgments}
+
+The book stands on the published work of the researchers whose results it
+quotes; the numbered sources are the acknowledgment, and each is named in the
+ledger. The code was written against the conventions of the open-source
+tooling the field runs on, and the repository layout follows the earlier
+titles in this series. Any error that survives the checks is the author's.
+
+% ---- About the Author ---------------------------------------------------
+\chapter*{About the Author}
+\addcontentsline{toc}{chapter}{About the Author}
+\markboth{About the Author}{About the Author}
+
+Gerald Enrique Nelson Mc Kenzie writes about the measurement of machine
+learning systems. He is the author of the earlier titles in the Tico Internet
+LLC series, among them \emph{The Bounded Loop: Making Recursive
+Self-Improvement Safe in Open Models} and \emph{Rattle: A Beginner's Book of
+Proofs}.
+
+% ---- Colophon -----------------------------------------------------------
+\chapter*{Colophon}
+\addcontentsline{toc}{chapter}{Colophon}
+\markboth{Colophon}{Colophon}
+
+\begin{description}[style=nextline,leftmargin=0pt,labelwidth=0pt,labelsep=0pt,
+  font=\sffamily\bfseries\small,itemsep=3pt]
+\item[Author] \bookAuthor
+\item[Publisher] \bookImprint
+\item[Edition] \bookEdition
+\item[DOI] 10.5281/zenodo.25417268
+\item[Licence] \bookLicense
+\item[Source code] \bookRepository
+\item[Subject headings] Artificial intelligence; Machine learning; Model evaluation; Reproducibility
+\item[Errata] Reported through the source repository
+\item[Extent] \bookPages\ numbered pages; \bookWords\ words of prose
+\end{description}
+
+\vspace{14pt}
+\noindent{\color{inkdim}Set in Cochineal (text), Eczar (display) and
+Inconsolata (code), with XCharter Math.\par}
+\vspace{6pt}
+\noindent{\sffamily\color{accent}\bookImprint\par}
+\noindent{\sffamily\color{inkdim}\bookFactsDate\par}

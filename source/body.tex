@@ -1,0 +1,40 @@
+% The body of the book: four parts, twenty-two chapters in order.
+% Chapters are input when their file exists, so the book can be built
+% while it is being written; the manuscript gate refuses a missing one.
+% The \part command lives here, not in the chapter files.
+
+\newcommand{\putchapter}[1]{\IfFileExists{chapters/#1}{\input{chapters/#1}}{}}
+
+\setpartaccount{\input{parts/part1}}
+\part{Measure Before You Loop}
+\putchapter{ch01}
+\putchapter{ch02}
+\putchapter{ch03}
+\putchapter{ch04}
+\putchapter{ch05}
+\putchapter{ch06}
+
+\setpartaccount{\input{parts/part2}}
+\part{Loops That Change the Weights}
+\putchapter{ch07}
+\putchapter{ch08}
+\putchapter{ch09}
+\putchapter{ch10}
+\putchapter{ch11}
+\putchapter{ch12}
+
+\setpartaccount{\input{parts/part3}}
+\part{Loops Over Programs and Harnesses}
+\putchapter{ch13}
+\putchapter{ch14}
+\putchapter{ch15}
+\putchapter{ch16}
+\putchapter{ch17}
+
+\setpartaccount{\input{parts/part4}}
+\part{Operations, Compute, and Limits}
+\putchapter{ch18}
+\putchapter{ch19}
+\putchapter{ch20}
+\putchapter{ch21}
+\putchapter{ch22}

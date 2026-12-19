@@ -1,0 +1,23 @@
+\begin{listingpanel}{\code{code/harness.py}\,\textperiodcentered\,lines 137--153}
+\begin{Verbatim}[numbers=left, firstnumber=137, numbersep=6pt,
+  xleftmargin=2.1em, fontsize=\fontsize{7.3}{9.0}\selectfont,
+  breaklines, breakanywhere, breaksymbolleft={}]
+def bootstrap_ci(outcomes: Sequence[Outcome], *, level: float = 0.95,
+                 resamples: int = 1000, seed: int = 0) -> tuple[float, float]:
+    """A percentile bootstrap interval for pass@1."""
+    if not outcomes:
+        raise ValueError("no outcomes")
+    rng = random.Random(seed)
+    n = len(outcomes)
+    ones = [1.0 if o.correct else 0.0 for o in outcomes]
+    stats = []
+    for _ in range(resamples):
+        total = 0.0
+        for _ in range(n):
+            total += ones[rng.randrange(n)]
+        stats.append(total / n)
+    stats.sort()
+    tail = (1.0 - level) / 2.0
+    return _percentile(stats, tail), _percentile(stats, 1.0 - tail)
+\end{Verbatim}
+\end{listingpanel}

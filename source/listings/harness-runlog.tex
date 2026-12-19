@@ -1,0 +1,37 @@
+\begin{listingpanel}{\code{code/harness.py}\,\textperiodcentered\,lines 239--269}
+\begin{Verbatim}[numbers=left, firstnumber=239, numbersep=6pt,
+  xleftmargin=2.1em, fontsize=\fontsize{7.3}{9.0}\selectfont,
+  breaklines, breakanywhere, breaksymbolleft={}]
+class RunLog:
+    """Append-only record of rounds.  One JSON file per run."""
+    path: pathlib.Path
+    entries: list = field(default_factory=list)
+
+    def record(self, round_number: int, *, dev_pass: float, samples: int,
+               split_digest: str, hidden_scored: bool = False,
+               hidden: Sequence[bool] = (), tokens: int = None,
+               gpu_seconds: float = None, note: str = "") -> dict:
+        entry = {
+            "round": int(round_number),
+            "dev_pass": float(dev_pass),
+            "samples": int(samples),
+            "split_digest": split_digest,
+            "hidden_scored": bool(hidden_scored),
+            "hidden": [bool(h) for h in hidden],
+            "tokens": tokens,
+            "gpu_seconds": gpu_seconds,
+            "note": note,
+            "unix_time": time.time(),
+        }
+        self.entries.append(entry)
+        return entry
+
+    def write(self) -> None:
+        self.path.write_text(json.dumps(self.entries, indent=1) + "\n",
+                             encoding="utf-8")
+
+    @classmethod
+    def load(cls, path: pathlib.Path) -> "RunLog":
+        return cls(path, json.loads(pathlib.Path(path).read_text()))
+\end{Verbatim}
+\end{listingpanel}

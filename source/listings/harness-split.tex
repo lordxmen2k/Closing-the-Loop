@@ -1,0 +1,44 @@
+\begin{listingpanel}{\code{code/harness.py}\,\textperiodcentered\,lines 75--112}
+\begin{Verbatim}[numbers=left, firstnumber=75, numbersep=6pt,
+  xleftmargin=2.1em, fontsize=\fontsize{7.3}{9.0}\selectfont,
+  breaklines, breakanywhere, breaksymbolleft={}]
+class SealedSplit:
+    """A dev split the loop may see, and a hidden split scored once.
+
+    The hidden items are held by the harness, not by the loop.  The
+    only public way to touch them is SealedHarness.score_hidden_once,
+    and it will not run twice.  The digest identifies the hidden set in
+    the run log without revealing it.
+    """
+
+    def __init__(self, dev: Sequence[Item], hidden: Sequence[Item]):
+        dev_ids = {i.id for i in dev}
+        hidden_ids = {i.id for i in hidden}
+        if dev_ids & hidden_ids:
+            raise ValueError("an item id appears in both splits")
+        self._dev = tuple(dev)
+        self._hidden = tuple(hidden)
+        self._opened = False
+        self.digest = hashlib.sha256(
+            "\n".join(f"{i.id}\t{i.prompt}\t{i.gold}" for i in sorted(
+                self._hidden, key=lambda i: i.id)).encode("utf-8")
+        ).hexdigest()
+
+    @property
+    def dev(self) -> tuple[Item, ...]:
+        return self._dev
+
+    def hidden_items(self) -> tuple[Item, ...]:
+        """For the harness only.  Never call this from inside a loop."""
+        return self._hidden
+
+    def open_once(self) -> None:
+        if self._opened:
+            raise SealedError("the hidden split was already scored once")
+        self._opened = True
+
+    @property
+    def opened(self) -> bool:
+        return self._opened
+\end{Verbatim}
+\end{listingpanel}

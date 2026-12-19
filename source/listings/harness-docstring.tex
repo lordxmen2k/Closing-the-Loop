@@ -1,0 +1,31 @@
+\begin{listingpanel}{\code{code/harness.py}\,\textperiodcentered\,lines 1--25}
+\begin{Verbatim}[numbers=left, firstnumber=1, numbersep=6pt,
+  xleftmargin=2.1em, fontsize=\fontsize{7.3}{9.0}\selectfont,
+  breaklines, breakanywhere, breaksymbolleft={}]
+"""harness.py -- measure a loop before you trust it.
+
+Part I of *Closing the Loop: A Primer of Iterative Self-Improvement*.
+
+A loop is a procedure that samples, scores and updates.  What it never
+does by itself is tell you whether the last round helped.  This module
+is the smallest harness that can answer that question honestly:
+
+  - two splits: a dev split the loop may see, and a hidden split scored
+    exactly once;
+  - pass@1 with a bootstrap interval, and a paired interval for the
+    difference between two arms;
+  - a budget record, so that a comparison at unequal budget is refused;
+  - a run log that serialises to JSON;
+  - a de-anchored judge and an anchor audit, because a judge model used
+    as the scorer can be played.
+
+Standard library only.  Model calls are injected as plain callables, so
+the harness runs offline in its selftest and against a real model when
+the reader passes one in.
+
+Run:
+    python3 code/harness.py selftest
+    python3 code/harness.py demo
+"""
+\end{Verbatim}
+\end{listingpanel}

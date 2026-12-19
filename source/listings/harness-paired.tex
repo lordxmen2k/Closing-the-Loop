@@ -1,0 +1,34 @@
+\begin{listingpanel}{\code{code/harness.py}\,\textperiodcentered\,lines 156--183}
+\begin{Verbatim}[numbers=left, firstnumber=156, numbersep=6pt,
+  xleftmargin=2.1em, fontsize=\fontsize{7.3}{9.0}\selectfont,
+  breaklines, breakanywhere, breaksymbolleft={}]
+def paired_diff_ci(a: Sequence[Outcome], b: Sequence[Outcome], *,
+                   level: float = 0.95, resamples: int = 1000,
+                   seed: int = 0) -> tuple[float, float, float]:
+    """Paired difference pass@1(b) - pass@1(a) with a bootstrap interval.
+
+    The two arms must score the same items, in the same order.  Pairing
+    is what makes a small budget able to see a small difference: both
+    arms get the same items, so item difficulty cancels.
+    """
+    if len(a) != len(b):
+        raise ValueError("paired comparison needs equal length")
+    for x, y in zip(a, b):
+        if x.item_id != y.item_id:
+            raise ValueError("paired comparison needs the same items in order")
+    diffs = [(1.0 if y.correct else 0.0) - (1.0 if x.correct else 0.0)
+             for x, y in zip(a, b)]
+    point = sum(diffs) / len(diffs)
+    rng = random.Random(seed)
+    stats = []
+    n = len(diffs)
+    for _ in range(resamples):
+        total = 0.0
+        for _ in range(n):
+            total += diffs[rng.randrange(n)]
+        stats.append(total / n)
+    stats.sort()
+    tail = (1.0 - level) / 2.0
+    return point, _percentile(stats, tail), _percentile(stats, 1.0 - tail)
+\end{Verbatim}
+\end{listingpanel}

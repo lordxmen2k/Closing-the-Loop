@@ -1,0 +1,169 @@
+\chapter{The Loop in Four Stages}
+\label{ch:01}
+\chapterlead{An improvement loop samples, scores and updates, and then does it again. This chapter names the four stages the literature gives it, the three choices that fix its character, and the question every claim of improvement has to answer before anyone should believe it.}
+
+\section{The smallest description of a loop}
+
+An improvement loop\idx{improvement loop} is a procedure with three moving parts. Something generates
+candidates: answers to problems, programs, prompts, prototypes. Something scores the
+candidates: a checker, a test suite, a reward model, or a judge model\idx{judge} reading them. Something
+folds the winners into the next round --- as supervised training data, as preference pairs, as a
+reward signal, or as an entry in an archive of discoveries [1]. Remove any of the three and
+there is no loop: a generator without a scorer produces noise, a scorer without an update
+produces a report, and an update that ignores the score is just training.
+
+The word \emph{iterative}\idx{iterative} adds one thing: the output of a round becomes the
+input of the next. The solutions that survived selection are what the next round samples near;
+the questions that were too easy or too hard are what the next round avoids or seeks. A single
+fine-tune on a fixed dataset is not an improvement loop in this sense, because nothing in the
+procedure scores its own output and feeds the score back. The same holds for gradient descent
+on a fixed loss: the loss scores the model, but the criterion does not move with the model, so
+the procedure cannot get better at improving --- only better at fitting.
+
+That distinction is the whole reason this book exists. Once the scoring step is inside the
+loop, the scoring step is what the loop optimises against, which is a strength when the scorer
+is a deterministic check and a liability when the scorer is another model. And the claim that
+a round improved something cannot be settled by the score the loop itself used to choose its
+winners. A second measurement has to exist, outside the loop, taken before the round began and
+compared afterwards.
+
+\section{Four stages and one layer}
+
+The reference survey of the field describes the loop as four processes with an evaluation
+layer that runs across all four [1]. The four processes are data acquisition, data selection,
+model optimisation and inference refinement.
+
+\emph{Data acquisition} is where new attempts come from: the policy sampling its own answers,
+a second role inside the same model writing the questions, a fixed set of seed problems, a
+corpus, or a mutation applied to an existing program. \emph{Data selection} is what survives:
+a binary verifier\idx{verifier}, a unit test, a judge model, a reward model, a measured score on a held-out
+set. \emph{Model optimisation} is how the survivors change the next round: supervised
+fine-tuning on filtered outputs, preference optimisation, a policy-gradient update, or an
+archive update. \emph{Inference refinement} is what improves without touching the weights: a
+revised prompt-level harness, a retry, a self-critique step.
+
+The evaluation layer is the fifth thing, and it is the one a primer has to install first. It
+answers a question that none of the four stages asks: compared with what, at what budget, on
+items the loop has not seen? \figref{fig:loop-stages} draws the four stages and the layer; the
+rest of Part~I is about the layer, and the rest of the book returns to it after every family.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_loop_stages.pdf}
+\caption{The loop as four stages with an evaluation layer that runs across all of them. The
+round is closed only when the next round's generator starts from what the last one was
+scored on.}
+\label{fig:loop-stages}
+\end{figure}
+
+\section{The three choices that fix a loop's character}
+
+Ask of any loop: what is generated, what scores it, and what the round updates. The answers
+place it in one of the families this book teaches, and the family tells the reader where its
+failure modes live. The filter-and-finetune loop generates solutions and updates the weights
+by supervised fine-tuning on the ones a verifier accepted. Group-relative policy optimisation
+updates the same weights by a policy gradient, using the mean of a small group of generations
+as the baseline. Self-play puts a second job on the same model and generates the questions as
+well as the answers. Evolutionary search leaves the weights alone and updates programs in an
+archive. Harness revision updates neither weights nor programs but the prompt files around
+them. \tabref{tab:01-families} compresses the five into a row each.
+
+\begin{table}[H]
+\centering
+\caption{The families of this primer, fixed by what scores a candidate and what a round
+updates.}
+\label{tab:01-families}
+\begingroup\small
+\begin{tabularx}{\textwidth}{@{}P{0.95in} P{1.55in} P{1.55in}@{}}
+\toprule
+\textbf{Family} & \textbf{What scores it} & \textbf{What the round updates} \\
+\midrule
+Filter and finetune & a verifier or a test & weights, by supervised fine-tuning \\
+Group-relative RL & a verifier or a reward model & weights, by a policy gradient \\
+Self-play & a verifier, and a solve-rate window & weights, and the questions it generates \\
+Program search & an evaluator over programs & programs, in an archive \\
+Harness revision & a pairwise scorer on traces & prompt files, not weights \\
+\bottomrule
+\end{tabularx}
+\endgroup
+\end{table}
+
+\section{The question a claim has to answer}
+
+Any announcement that a loop improved a model should answer five questions: what was
+generated, what scored it, what the round updated, what stopped the loop, and what the
+comparison was --- budget, baseline and split. A claim that omits the last question is not
+yet a measurement. The most systematic review of the quantitative record makes the point with
+its own numbers [2]: across 55 studies and 720 outcome series, weight-updating loops raised
+the log-odds of a correct answer by 0.35 over multiple rounds, with a 95 per cent interval
+from 0.24 to 0.45; by 0.18 for a single round; and by 0.63 for online reinforcement-learning
+loops. Every one of the prediction intervals includes losses, the increments shrink across
+rounds in the series that run three rounds, and the mean trajectory shows no acceleration
+[2]. Gains are real, smaller than the headlines, and bounded by the thing that scores them.
+
+Log-odds\idx{log-odds} is a natural unit here because it makes the arithmetic of the review comparable
+across studies: a log-odds shift of 0.35 moves a baseline pass rate of 0.50 to about 0.59,
+and a baseline of 0.20 to about 0.26. The rate that is reported rises more from a high
+starting point, which is why an arm reporting a gain from 0.50 has to say what it would have
+reported from 0.20 --- and why the same loop, applied to a different baseline, lands in a
+different row of the review [2].
+
+\section{What is not a loop}
+
+The neighbours are worth naming once, because they are often sold under the same word. A
+fine-tune on a fixed dataset, a longer chain of thought at inference, a reranker, and a prompt
+that a human edited by hand all produce improvement of a kind, and none of them feeds a score
+back into the generator of the next round. The boundary is the one stated above: a procedure
+is an improvement loop when the score of the last round changes the thing that generated the
+next one. Everything beyond that boundary is a family this book can teach, place and bound.
+
+Two consequences follow for the chapters ahead. A procedure that trains on model-written data
+without scoring it has acquisition and optimisation and no selection, and it belongs with the
+neighbours above: it is data synthesis, not an improvement loop. And a procedure that scores
+its own output on the very items it trained on has all three parts and still fails the
+test, because the measurement lives inside the loop and the loop moves it.
+
+\section{The harness this book builds}
+
+The first deliverable of Part~I is small enough to read in a sitting: a harness that holds a
+dev split a loop may see and a hidden split\idx{hidden split} scored exactly once, records a budget so that
+unequal comparisons are refused, puts an interval around the number, and audits a judge
+against known answers. \listing{harness-docstring} is the module's opening statement of what
+it promises.
+
+\listing{harness-docstring}
+
+\begin{runthis}
+python3 code/harness.py selftest
+
+python3 code/harness.py demo
+\end{runthis}
+
+The demo runs two arms at the same budget and prints the difference between them; a reader who
+can reproduce that line has the instrument the rest of the book assumes.
+
+Run the selftest before trusting anything in this book. It scores a toy split, refuses a
+second reading of the hidden split, refuses a comparison whose sample budgets differ, and
+shows the de-anchored judge rejecting an anchor that the plain judge accepted. The chapters
+that follow take each of those checks apart in turn.
+
+\begin{takeaway}
+\begin{itemize}
+\item An improvement loop is a generator, a scorer and an update, repeated; \emph{iterative} means the score of a round changes the generator of the next.
+\item The field's reference survey gives the loop four stages --- acquisition, selection, optimisation, inference refinement --- with an evaluation layer across all four [1].
+\item Three choices fix a loop's character, and the family it belongs to: what is generated, what scores it, what the round updates.
+\item A claim must state its baseline, budget and split, and what stops it. A single-arm before-and-after comparison is not evidence.
+\item The multi-round effect in the meta-analytic record is a log-odds gain of 0.35, with prediction intervals that include losses [2].
+\item Part~I installs the measuring instrument first, because a loop is only as strong as the thing that scores it.
+\end{itemize}
+\end{takeaway}
+
+\section*{Exercises}
+\begin{exercises}
+\exercise{ex:01-1}{Classify each procedure as an improvement loop or not, and give the boundary criterion that decided it: (a) a fine-tune on a fixed dataset; (b) a system that samples eight answers, keeps those a checker accepted and fine-tunes on them; (c) a longer chain of thought at inference; (d) a prompt rewritten by hand after reading logs.}
+\exercise{ex:01-2}{A loop samples solutions, has a judge rank them, fine-tunes on the top quarter, and repeats. Map this procedure onto the four stages of [1], naming the stage where the ranking lives and the stage where the fine-tune lives.}
+\exercise{ex:01-3}{A paper reports that its self-improvement loop raised accuracy from 0.52 to 0.58. List the five questions of the claim test and say which one the sentence leaves out.}
+\exercise{ex:01-4}{Two arms report pass@1 on a hidden split of 0.31 and 0.38. Arm A spent 40 samples in its last round, arm B spent 90. Why is the comparison refused, and what would you require before comparing them?}
+\exercise{ex:01-5}{A loop starts from a baseline pass rate of 0.20. Using the multi-round log-odds effect of 0.35 from [2], work out the pass rate it implies, and say what the baseline of 0.50 would imply.}
+\exercise{ex:01-6}{Give one example of an improvement that is real and is not an improvement loop, and state which of the three moving parts it lacks.}
+\end{exercises}

@@ -1,0 +1,238 @@
+% =====================================================================
+%  Closing the Loop — preamble
+%  Design direction for this title: a field manual on paper.
+%  Cream ground, ink text, one vermilion accent, Cochineal for text,
+%  Eczar for display, InconsolataN for code, XCharter-Math for maths.
+%  Typeset with XeLaTeX; index built with makeindex.
+% =====================================================================
+
+\input{identity.tex}
+\newcommand{\bookFullTitle}{\bookTitle: \bookSubtitle}
+
+% ---- palette ---------------------------------------------------------
+\usepackage[table]{xcolor}
+\definecolor{paper}{HTML}{FBF6EA}      % page ground
+\definecolor{panel}{HTML}{F3EBD8}      % panels: boxes, table tints
+\definecolor{ink}{HTML}{1C1B18}        % body text
+\definecolor{inkdim}{HTML}{5A554A}     % secondary text, captions, folios
+\definecolor{accent}{HTML}{C63D1F}     % vermilion: the one accent
+\definecolor{quiet}{HTML}{2E5B6B}      % blue-grey: links, quiet rules
+\definecolor{rule}{HTML}{D8CDB8}       % hairlines
+\definecolor{codepanel}{HTML}{F1E8D3} % code blocks
+
+% ---- type ------------------------------------------------------------
+\usepackage{fontspec}
+\setmainfont{Cochineal}[Path=../fonts/, Extension=.otf,
+  UprightFont=Cochineal-Roman, ItalicFont=Cochineal-Italic,
+  BoldFont=Cochineal-Bold, BoldItalicFont=Cochineal-BoldItalic]
+\setsansfont{Eczar}[Path=../fonts/, Extension=.otf,
+  UprightFont=Eczar-Regular, BoldFont=Eczar-SemiBold,
+  ItalicFont=Eczar-Regular, ItalicFeatures={FakeSlant=0.16},
+  BoldItalicFont=Eczar-SemiBold, BoldItalicFeatures={FakeSlant=0.16}]
+\setmonofont{InconsolataN}[Path=../fonts/, Extension=.otf,
+  UprightFont=InconsolataN-Regular, BoldFont=InconsolataN-Bold,
+  ItalicFont=InconsolataN-Regular, ItalicFeatures={FakeSlant=0.18},
+  BoldItalicFont=InconsolataN-Bold, BoldItalicFeatures={FakeSlant=0.16},
+  Scale=0.94, Ligatures=TeXOff]
+\newfontfamily\displayfont{Eczar}[Path=../fonts/, Extension=.otf,
+  UprightFont=Eczar-SemiBold, BoldFont=Eczar-Bold, Scale=1.0]
+\newfontfamily\codefallbackfont{DejaVu Sans Mono}[Path=../fonts/,
+  Extension=.ttf, UprightFont=DejaVuSansMono,
+  BoldFont=DejaVuSansMono-Bold, Scale=0.86, Ligatures=TeXOff]
+
+% ---- mathematics -----------------------------------------------------
+\usepackage{amsmath}
+\usepackage{unicode-math}
+\setmathfont{XCharter-Math.otf}[Path=../fonts/]
+\usepackage{amsthm}
+
+% ---- the rest of the package stack ----------------------------------
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric,patterns}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{ragged2e}
+\newcolumntype{P}[1]{>{\RaggedRight\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\RaggedRight\arraybackslash}X}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{needspace}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+\usepackage{fvextra}
+\usepackage{seqsplit}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{tocloft}
+\usepackage{eso-pic}
+\usepackage{url}
+\urlstyle{tt}
+\usepackage[english]{babel}
+\usepackage{microtype}
+\usepackage{makeidx}
+\usepackage{etoolbox}
+\usepackage[bookmarksdepth=2,colorlinks=true,
+  linkcolor=quiet,urlcolor=quiet,citecolor=ink,
+  pdfborder={0 0 0},pdftitle={\bookFullTitle},
+  pdfauthor={\bookAuthor}]{hyperref}
+\usepackage{xurl}
+
+\makeindex
+
+% ---- page geometry: 6 x 9 in trim ------------------------------------
+\usepackage[
+  paperwidth=6in, paperheight=9in,
+  inner=0.84in, outer=0.60in,
+  top=0.80in, bottom=0.78in,
+  headheight=20pt, headsep=13pt,
+  footskip=24pt
+]{geometry}
+
+\pagecolor{paper}
+\color{ink}
+
+% ---- paragraph rhythm -------------------------------------------------
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt plus 1pt}
+\linespread{1.04}
+\raggedbottom
+\widowpenalty=10000
+\clubpenalty=10000
+\sloppy
+\setlength{\emergencystretch}{1.5em}
+
+\setlist[itemize]{leftmargin=1.2em,itemsep=2.5pt,topsep=3pt,parsep=0pt,
+  label=\textcolor{accent}{\textbullet}}
+\setlist[enumerate]{leftmargin=1.8em,itemsep=3pt,topsep=3pt,parsep=0pt,
+  label=\textcolor{accent}{\sffamily\bfseries\theenumi.}}
+
+% ---- running heads and folios ----------------------------------------
+\newcommand{\openingpage}{\thispagestyle{openpage}}
+\fancypagestyle{openpage}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}%
+  \renewcommand{\footrulewidth}{0pt}}
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyhead[LE]{\sffamily\fontsize{7.4}{9}\selectfont\color{inkdim}\bookFullTitle}
+\fancyhead[RO]{\sffamily\fontsize{7.4}{9}\selectfont\color{inkdim}\leftmark}
+\fancyfoot[LE,RO]{\sffamily\fontsize{7.8}{9.2}\selectfont\color{accent}\thepage}
+\renewcommand{\chaptermark}[1]{\markboth{\thechapter.\enspace #1}{}}
+
+% ---- part pages ------------------------------------------------------
+\newcommand{\partaccounttext}{}
+\newcommand{\setpartaccount}[1]{\gdef\partaccounttext{#1}}
+\newcommand{\printpartaccount}{%
+  \par\vspace{14pt}\noindent
+  \begin{minipage}{\textwidth}%
+  \normalfont\small\color{ink}\partaccounttext
+  \end{minipage}}
+
+\titleformat{\part}[display]
+  {\normalfont\raggedright\thispagestyle{openpage}}
+  {\sffamily\bfseries\fontsize{8.6}{10}\selectfont\color{accent}\MakeUppercase{Part \thepart}}
+  {8pt}
+  {\displayfont\fontsize{28}{32}\selectfont\color{ink}}
+  [\vspace{10pt}{\color{accent}\rule{\textwidth}{2pt}}\printpartaccount]
+\titlespacing*{\part}{0pt}{0.85in}{20pt}
+
+% ---- chapter openers -------------------------------------------------
+\titleformat{\chapter}[display]
+  {\normalfont\raggedright\thispagestyle{openpage}}
+  {\displayfont\fontsize{44}{46}\selectfont\color{accent}\thechapter\hspace{0.5em}%
+   {\color{rule}\rule[0.34em]{0.55\textwidth}{1.2pt}}}
+  {6pt}
+  {\displayfont\fontsize{23}{26}\selectfont\color{ink}}
+  [\vspace{7pt}{\color{accent}\rule{\textwidth}{1.6pt}}]
+\titlespacing*{\chapter}{0pt}{-0.18in}{13pt}
+
+\titleformat{\section}
+  {\displayfont\fontsize{12.6}{15.6}\selectfont\color{ink}}
+  {\textcolor{accent}{\thesection}}{0.5em}{}
+\titlespacing*{\section}{0pt}{14pt}{4pt}
+
+\titleformat{\subsection}
+  {\displayfont\fontsize{10.4}{13}\selectfont\color{quiet}}
+  {\thesubsection}{0.5em}{}
+\titlespacing*{\subsection}{0pt}{10pt}{2pt}
+
+\newcommand{\chapterlead}[1]{%
+  \par\vspace{1pt}%
+  {\raggedright\itshape\fontsize{10.8}{14.4}\selectfont\color{quiet}#1\par}%
+  \vspace{8pt}}
+
+% ---- counters --------------------------------------------------------
+\numberwithin{equation}{chapter}
+\numberwithin{figure}{chapter}
+\numberwithin{table}{chapter}
+
+% ---- captions --------------------------------------------------------
+\captionsetup{font=small,labelfont={bf,color=accent},labelsep=period,
+  justification=raggedright,singlelinecheck=false,skip=4pt}
+
+% ---- boxes -----------------------------------------------------------
+\newtcolorbox{takeaway}{enhanced,breakable,colback=panel,colframe=accent,
+  boxrule=0pt,leftrule=2.2pt,arc=0pt,outer arc=0pt,left=9pt,right=9pt,
+  top=5pt,bottom=5pt,before skip=8pt,after skip=8pt,fontupper=\small,
+  before upper={\sffamily\bfseries\fontsize{7.8}{9.2}\selectfont\color{accent}KEY TAKEAWAYS\par\vspace{2pt}}}
+
+\newtcolorbox{runthis}{enhanced,breakable,colback=codepanel,colframe=quiet,
+  boxrule=0pt,leftrule=2.2pt,arc=0pt,outer arc=0pt,left=9pt,right=9pt,
+  top=5pt,bottom=5pt,before skip=8pt,after skip=8pt,fontupper=\small,
+  before upper={\sffamily\bfseries\fontsize{7.8}{9.2}\selectfont\color{quiet}RUN IT\par\vspace{2pt}}}
+
+\newtcolorbox{pitfall}{enhanced,breakable,colback=paper,colframe=quiet,
+  boxrule=0pt,leftrule=2.2pt,arc=0pt,outer arc=0pt,left=9pt,right=4pt,
+  top=4pt,bottom=4pt,before skip=6pt,after skip=6pt,fontupper=\small,
+  before upper={\sffamily\bfseries\fontsize{7.8}{9.2}\selectfont\color{quiet}WHERE IT GOES WRONG\par\vspace{2pt}}}
+
+\newtcolorbox{deeper}{enhanced,breakable,colback=paper,colframe=rule,
+  boxrule=0pt,leftrule=1.4pt,arc=0pt,outer arc=0pt,left=8pt,right=4pt,
+  top=3pt,bottom=3pt,before skip=6pt,after skip=6pt,fontupper=\small,
+  before upper={\sffamily\bfseries\fontsize{7.4}{9}\selectfont\color{inkdim}GOING DEEPER\par\vspace{2pt}}}
+
+% ---- exercises and solutions -----------------------------------------
+\newcounter{exercise}[chapter]
+\newcommand{\exercise}[2]{%
+  \par\addvspace{5pt}\needspace{3\baselineskip}%
+  \refstepcounter{exercise}%
+  \noindent{\sffamily\bfseries\color{accent}\thechapter.\arabic{exercise}}\hspace{0.55em}%
+  \label{#1}#2\par}
+\newcommand{\solution}[2]{%
+  \par\addvspace{7pt}\noindent{\sffamily\bfseries\color{quiet}\ref{#1}}\quad#2\par}
+\newenvironment{exercises}{%
+  \par\addvspace{14pt}\needspace{5\baselineskip}%
+  \noindent{\sffamily\bfseries\fontsize{8.4}{10}\selectfont\color{accent}EXERCISES}\par
+  \vspace{1pt}\noindent{\color{accent}\rule{\textwidth}{0.6pt}}\par\vspace{4pt}%
+}{\par\addvspace{6pt}}
+
+% ---- code listings, generated by build/gen_listings.py ---------------
+\newcommand{\listing}[1]{%
+  \IfFileExists{listings/#1}{\input{listings/#1}}{%
+    \par\addvspace{8pt}\noindent\fbox{\small\ttfamily listing not generated: #1}\par\addvspace{8pt}}}
+\newenvironment{listingpanel}[1]{%
+  \par\addvspace{10pt}\needspace{4\baselineskip}%
+  \noindent{\sffamily\bfseries\fontsize{7.6}{9.4}\selectfont\color{inkdim}#1}\par
+  \vspace{1.5pt}\noindent{\color{accent}\rule{\textwidth}{1.4pt}}\par\vspace{1pt}%
+  \setlength{\fboxsep}{0pt}%
+}{%
+  \par\vspace{1pt}\noindent{\color{rule}\rule{\textwidth}{0.4pt}}\par\addvspace{8pt}%
+}
+
+% ---- shorthand -------------------------------------------------------
+\newcommand{\idx}[1]{\index{#1}}
+% \code accepts raw underscores and other literal characters: filenames such
+% as harness.py are written as they are, not escaped.
+\newcommand{\code}[1]{{\ttfamily\detokenize{#1}}}
+\newcommand{\figref}[1]{Figure~\ref{#1}}
+\newcommand{\tabref}[1]{Table~\ref{#1}}
+\newcommand{\R}{{\symbf{R}}}
+\newcommand{\E}{{\symbf{E}}}
+\newcommand{\Prob}{{\symbf{P}}}
+
+% ---- full-bleed cover pages ------------------------------------------
+\newcommand{\fullbleed}[1]{%
+  \AddToShipoutPictureBG*{\AtPageLowerLeft{%
+    \includegraphics[width=\paperwidth,height=\paperheight]{#1}}}}

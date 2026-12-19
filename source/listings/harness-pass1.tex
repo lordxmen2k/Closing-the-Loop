@@ -1,0 +1,11 @@
+\begin{listingpanel}{\code{code/harness.py}\,\textperiodcentered\,lines 119--123}
+\begin{Verbatim}[numbers=left, firstnumber=119, numbersep=6pt,
+  xleftmargin=2.1em, fontsize=\fontsize{7.3}{9.0}\selectfont,
+  breaklines, breakanywhere, breaksymbolleft={}]
+def pass_at_1(outcomes: Sequence[Outcome]) -> float:
+    """The fraction of items whose answer was accepted."""
+    if not outcomes:
+        raise ValueError("no outcomes")
+    return sum(1 for o in outcomes if o.correct) / len(outcomes)
+\end{Verbatim}
+\end{listingpanel}

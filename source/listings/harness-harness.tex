@@ -1,0 +1,55 @@
+\begin{listingpanel}{\code{code/harness.py}\,\textperiodcentered\,lines 276--324}
+\begin{Verbatim}[numbers=left, firstnumber=276, numbersep=6pt,
+  xleftmargin=2.1em, fontsize=\fontsize{7.3}{9.0}\selectfont,
+  breaklines, breakanywhere, breaksymbolleft={}]
+class SealedHarness:
+    """Score a solve function on dev, then exactly once on hidden.
+
+    solve(item) -> answer string.  The verifier is deterministic and
+    receives the item and the answer; it never sees the loop's internals.
+    """
+
+    def __init__(self, split: SealedSplit, verifier=exact_verifier,
+                 log: RunLog = None):
+        self.split = split
+        self.verifier = verifier
+        self.log = log
+        self.dev_scored = 0
+        self.hidden_score = None
+
+    def _run(self, items: Sequence[Item], solve, budget: Budget):
+        outcomes = []
+        for item in items:
+            budget.charge(1)
+            answer = solve(item)
+            outcomes.append(Outcome(item.id, bool(self.verifier(item, answer))))
+        return outcomes
+
+    def score_dev(self, solve, budget: Budget):
+        out = self._run(self.split.dev, solve, budget)
+        self.dev_scored += len(out)
+        return out
+
+    def score_hidden_once(self, solve, budget: Budget):
+        """Open the sealed split, score it, close it for good."""
+        self.split.open_once()
+        out = self._run(self.split.hidden_items(), solve, budget)
+        self.hidden_score = pass_at_1(out)
+        return out
+
+    def record_round(self, round_number: int, dev: Sequence[Outcome],
+                     hidden: Sequence[Outcome] = (), budget: Budget = None,
+                     tokens: int = None, gpu_seconds: float = None,
+                     note: str = "") -> dict:
+        if self.log is None:
+            raise ValueError("no run log attached")
+        hidden = list(hidden)
+        return self.log.record(
+            round_number, dev_pass=pass_at_1(dev),
+            samples=budget.spent if budget is not None else 0,
+            split_digest=self.split.digest,
+            hidden_scored=bool(hidden),
+            hidden=[o.correct for o in hidden], tokens=tokens,
+            gpu_seconds=gpu_seconds, note=note)
+\end{Verbatim}
+\end{listingpanel}

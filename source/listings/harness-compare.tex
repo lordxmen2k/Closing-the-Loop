@@ -1,0 +1,22 @@
+\begin{listingpanel}{\code{code/harness.py}\,\textperiodcentered\,lines 216--231}
+\begin{Verbatim}[numbers=left, firstnumber=216, numbersep=6pt,
+  xleftmargin=2.1em, fontsize=\fontsize{7.3}{9.0}\selectfont,
+  breaklines, breakanywhere, breaksymbolleft={}]
+def compare_matched(arm_a: dict, arm_b: dict) -> dict:
+    """Compare two run records, refusing anything but a matched comparison.
+
+    A record is the dict RunLog.record appended.  Two arms are matched
+    when they spent the same sample budget on the same split digest and
+    both scored the hidden split once.  Anything else raises.
+    """
+    for key in ("samples", "split_digest", "hidden_scored"):
+        if arm_a.get(key) != arm_b.get(key):
+            raise NotComparable(
+                f"arms differ on {key}: {arm_a.get(key)!r} vs {arm_b.get(key)!r}")
+    if not arm_a.get("hidden_scored"):
+        raise NotComparable("neither arm scored the hidden split")
+    a = pass_at_1([Outcome("x", bool(c)) for c in arm_a["hidden"]])
+    b = pass_at_1([Outcome("x", bool(c)) for c in arm_b["hidden"]])
+    return {"pass_a": a, "pass_b": b, "delta": b - a}
+\end{Verbatim}
+\end{listingpanel}

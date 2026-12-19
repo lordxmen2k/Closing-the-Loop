@@ -1,0 +1,173 @@
+% =====================================================================
+%  Closing the Loop
+%  Front matter: half-title, title page, copyright, dedication, epigraph,
+%  contents, figures, tables, preface, how to use this book.
+% =====================================================================
+
+% ---- Half-title ---------------------------------------------------------
+\clearpage
+\thispagestyle{empty}
+\vspace*{1.15in}
+{\displayfont\fontsize{24}{28}\selectfont\color{ink}\bookTitle\par}
+\vspace{10pt}
+{\sffamily\fontsize{11}{14}\selectfont\color{inkdim}\bookSubtitle\par}
+\vfill
+{\sffamily\small\color{inkdim}\bookAuthor\par}
+\vspace{6pt}
+{\sffamily\small\color{inkdim}\bookImprint\par}
+\clearpage
+
+% ---- Title page ---------------------------------------------------------
+\clearpage
+\thispagestyle{empty}
+\vspace*{0.62in}
+{\displayfont\fontsize{30}{34}\selectfont\color{ink}\raggedright
+\hyphenpenalty=10000\exhyphenpenalty=10000\bookTitle\par}
+\vspace{10pt}
+{\sffamily\fontsize{12}{15}\selectfont\color{accent}\bookSubtitle\par}
+\vspace{20pt}
+\noindent{\color{accent}\rule{\textwidth}{1.8pt}}\par
+\vspace{16pt}
+{\sffamily\large\color{ink}\bookAuthor\par}
+\vspace{6pt}
+{\sffamily\small\color{quiet}A primer of the loops that improve models, and of the measurements that decide whether they did\par}
+\vspace{8pt}
+{\sffamily\color{inkdim}\bookImprint, publisher\par}
+\vspace{4pt}
+{\sffamily\color{inkdim}\bookEdition\par}
+\vspace{18pt}
+{\sffamily\small\color{inkdim}Facts current as of \bookFactsDate.\par}
+\vfill
+\clearpage
+
+% ---- Copyright page -----------------------------------------------------
+\clearpage
+\thispagestyle{plain}
+\noindent{\sffamily\bfseries\color{ink}\bookTitle}\par
+\noindent{\sffamily\small\color{inkdim}\bookSubtitle}\par
+\vspace{12pt}
+\noindent\rule{\textwidth}{0.4pt}\par
+\vspace{12pt}
+\noindent{\color{inkdim}Copyright \textcopyright\ \bookCopyright\ \bookAuthor. All rights reserved.\par}
+\vspace{8pt}
+\noindent{\color{inkdim}\bookImprint, publisher.\par}
+\vspace{4pt}
+\noindent{\color{inkdim}Edition: \bookEdition.\par}
+\vspace{8pt}
+\noindent{\color{inkdim}Subject headings: Artificial intelligence; Machine learning; Reinforcement learning; Model evaluation; Self-improvement; Open models; Reproducibility.\par}
+\vspace{8pt}
+\noindent{\color{inkdim}Licence. This work is published under the Apache License, Version 2.0. The complete licence text is available at apache.org/licenses/LICENSE-2.0 and is included in the source repository. The book may be copied, modified and redistributed, including for commercial purposes, provided that this notice and the attribution required by the licence are retained.\par}
+\vspace{8pt}
+\noindent{\color{inkdim}DOI: \href{https://doi.org/\bookDOI}{\nolinkurl{https://doi.org/\bookDOI}}\par}
+\vspace{8pt}
+\noindent{\color{inkdim}ISBN: 978-1-0000-0000-0 (placeholder; to be assigned on publication).\par}
+\vspace{8pt}
+\noindent{\color{inkdim}Source code. The sources of this book, the runnable modules every listing is cut from, the build scripts, the research ledger and the checks that hold listing and file together are published together at\par}
+\vspace{2pt}
+\noindent{\footnotesize\texttt{\bookRepository}}\par
+\vspace{8pt}
+\noindent{\color{inkdim}Attribution. Every result this book reports is the published result of the researchers it cites, traced to its primary record in the ledger in the source repository. The code in the \code{code/} directory is the author's own, written for this primer and tested offline; it is the reader's to run and to alter.\par}
+\vspace{8pt}
+\noindent{\color{inkdim}Disclaimer. This book is about improvement loops and the measurements that judge them. It is not legal advice and not a compliance plan. The code is written for clarity and is not a production training system.\par}
+\vspace{8pt}
+\noindent{\color{inkdim}Facts current as of \bookFactsDate. Statements that are likely to change --- the papers, the vendor figures, the software and the state of practice --- are date-stamped where they appear. Nothing in this book should be read as a statement about events after that date.\par}
+\vspace{6pt}
+\noindent{\color{accent}\rule{\textwidth}{0.4pt}}\par
+\clearpage
+
+% ---- Dedication ---------------------------------------------------------
+\clearpage
+\thispagestyle{empty}
+\vspace*{2.4in}
+{\itshape\color{inkdim}For the people who are still running the baseline.\par}
+\clearpage
+
+% ---- Epigraph -----------------------------------------------------------
+\clearpage
+\thispagestyle{empty}
+\vspace*{2.2in}
+\begin{minipage}{0.86\textwidth}
+{\itshape\color{ink}A loop is only as strong as the thing that scores it.\par}
+\end{minipage}
+\clearpage
+
+% ---- Contents, figures, tables -----------------------------------------
+\tableofcontents
+\clearpage
+\listoffigures
+\clearpage
+\listoftables
+\clearpage
+
+% ---- Preface ------------------------------------------------------------
+\chapter*{Preface}
+\addcontentsline{toc}{chapter}{Preface}
+\markboth{Preface}{Preface}
+
+Every team that trains a model meets the same question after the first
+round: did that help? The question is harder than it looks, because the usual
+way of answering it --- a better score on the split the loop was tuned
+against --- is exactly the evidence that cannot tell you. The score rises
+because the loop was tuned to rise it. Something outside the loop has to
+measure the result, and the something has to know what it is comparing.
+
+That is the subject of this book. Iterative self-improvement, as it is
+practised in 2026, is a control loop over data, programs and prompts rather
+than a model rewriting its own architecture in a single leap. A policy
+generates candidates; a scoring rule ranks them; the winners are folded into
+the next round as supervised data, preference pairs, reward signal or an
+archive entry. The families differ in where the update lands and in what
+generates the questions. They agree on one thing: the scoring rule is the
+binding constraint, and it is the part that is usually weakest.
+
+This is a primer, not a survey. It teaches the four families that produced
+results in 2025 and 2026 in the order that lets a reader check them: the
+measurement harness first, then the weight-updating loops on a budget, then
+the loops that operate on programs and on a harness, then the operations that
+keep a run honest. Each technique comes with the code, in the repository that
+holds this book, runnable offline and tested. Where the evidence says the gain
+is small or the result did not replicate, the book says so in the same
+sentence as the number.
+
+Nothing here is reported as a run of our own. Every figure, every interval,
+every leaderboard position is quoted from a source, and each source is
+numbered and listed in the Sources chapter with the date on which its
+identifier was checked. The code is offered the other way around: we wrote it
+so that you can run it, and so that the exercises can be marked by a check
+rather than by an opinion.
+
+Gerald Enrique Nelson Mc Kenzie
+Kingston, December 2026
+\clearpage
+
+% ---- How to use this book ----------------------------------------------
+\chapter*{How to Use This Book}
+\addcontentsline{toc}{chapter}{How to Use This Book}
+\markboth{How to Use This Book}{How to Use This Book}
+
+\textbf{Read it in order the first time.} Part~I installs the measuring
+instrument that Parts~II--IV assume. A reader who starts at the loop chapters
+has skipped the half of the book that tells them whether their loop worked.
+
+\textbf{Type the commands.} Every chapter contains at least one listing cut
+from a file in the repository beside the book. The commands in the
+\textsf{Run it} boxes work on a machine with Python~3 and nothing else,
+except where a chapter says a GPU or an API key is required. When a loop can
+use either, the repository's selftest runs the bookkeeping without spending
+the expensive resource.
+
+\textbf{Do the exercises.} Each chapter ends with four to six exercises, and
+Part~II of the back matter contains a solution to each. The exercises are the
+cheapest place to discover that a number you were trusting was never checked.
+
+\textbf{Keep the ledger open.} Citations are numbers in square brackets, for
+example [2], and resolve to the Sources chapter. A number that a chapter
+quotes can be traced to the row that records where it came from and when its
+identifier was verified. A statement that is not verified is marked as such
+in the text; it is not quietly smoothed over.
+
+\textbf{What the book does not do.} It does not report runs of its own as
+evidence, it does not quote a figure it cannot source, and it does not
+recommend a loop whose scorer has not been audited. Where the literature does
+not settle a question, the text says so and stops there.
+\clearpage

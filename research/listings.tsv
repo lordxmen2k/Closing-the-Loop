@@ -1,0 +1,12 @@
+key|path|first|last|note
+harness-docstring|harness.py|1|25|What the harness promises.
+harness-split|harness.py|75|112|The two splits: dev is visible, hidden is scored once.
+harness-pass1|harness.py|119|123|pass@1: the fraction of answers accepted.
+harness-bootstrap|harness.py|137|153|A percentile bootstrap interval for pass@1.
+harness-paired|harness.py|156|183|Paired difference between two arms, with its interval.
+harness-budget|harness.py|199|213|The sample budget every scored item is charged to.
+harness-compare|harness.py|216|231|Refusing a comparison that is not at matched budget.
+harness-runlog|harness.py|239|269|The run log: one JSON file per run.
+harness-harness|harness.py|276|324|Score dev, then open the hidden split exactly once.
+harness-deanchor|harness.py|376|393|The judge, de-anchored: commit first, then compare.
+harness-anchor-audit|harness.py|396|423|The anchor audit: false positives on known-wrong answers.

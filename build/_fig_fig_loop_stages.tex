@@ -1,0 +1,34 @@
+\documentclass[border=5pt]{standalone}
+\usepackage{fontspec}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\definecolor{paper}{HTML}{FBF6EA}
+\definecolor{panel}{HTML}{F3EBD8}
+\definecolor{ink}{HTML}{1C1B18}
+\definecolor{inkdim}{HTML}{5A554A}
+\definecolor{accent}{HTML}{C63D1F}
+\definecolor{quiet}{HTML}{2E5B6B}
+\definecolor{rule}{HTML}{D8CDB8}
+\setmainfont{Eczar}[Path=../fonts/,Extension=.otf,UprightFont=Eczar-Medium,BoldFont=Eczar-SemiBold]
+\begin{document}
+\begin{tikzpicture}[x=1in,y=1in,
+      box/.style={draw=rule,fill=panel,rounded corners=2pt,line width=0.6pt,
+        minimum width=0.92in,minimum height=0.54in,align=center,
+        font=\small,text=ink},
+      ar/.style={-{Stealth[length=2.4mm,width=1.6mm]},draw=accent,line width=0.9pt},
+      qr/.style={-{Stealth[length=2mm,width=1.4mm]},draw=quiet,line width=0.7pt}]
+    \node[box] (a) at (0.66,1.00) {Acquire\\[-1pt]{\scriptsize\color{inkdim}sample}};
+    \node[box] (b) at (1.80,1.00) {Select\\[-1pt]{\scriptsize\color{inkdim}score}};
+    \node[box] (c) at (2.94,1.00) {Optimise\\[-1pt]{\scriptsize\color{inkdim}update}};
+    \node[box] (d) at (4.08,1.00) {Refine\\[-1pt]{\scriptsize\color{inkdim}revise}};
+    \draw[ar] (a) -- (b);
+    \draw[ar] (b) -- (c);
+    \draw[ar] (c) -- (d);
+    \foreach \n in {a,b,c,d} {\draw[qr] (\n.south) -- ++(0,-0.22);}
+    \draw[quiet,line width=0.7pt] (0.66,0.46) -- (4.08,0.46);
+    \node[font=\scriptsize,text=quiet,anchor=north] at (2.37,0.36)
+      {evaluation on every stage: one sealed split, scored once};
+    \draw[qr] (4.08,0.46) -- (4.08,0.18) -- (0.66,0.18) -- (0.66,0.46);
+    \node[font=\scriptsize,text=quiet,anchor=north] at (2.37,0.12)
+      {the next round starts from what the last one scored};
+  \end{tikzpicture}\end{document}

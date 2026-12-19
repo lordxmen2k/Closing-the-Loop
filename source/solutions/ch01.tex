@@ -1,0 +1,11 @@
+\solution{ex:01-1}{(b) is the only improvement loop: it samples, scores with a checker, and feeds the survivors into the next round. (a) is training on a fixed target set with no score feeding back; (c) and (d) improve an answer or a prompt at inference time or by hand, and the score of the last round does not change the generator. The boundary: the score of the last round changes what generates the next.}
+
+\solution{ex:01-2}{Sampling the solutions is data acquisition; the judge ranking them is data selection; the fine-tune on the top quarter is model optimisation; there is no inference-refinement stage in this description. The evaluation layer is not stated, which is the gap: the paper as described has no hidden split.}
+
+\solution{ex:01-3}{The five questions are: what was generated, what scored it, what the round updated, what stopped the loop, and what the comparison was (budget, baseline and split). The sentence omits the comparison: there is no baseline arm, no budget and no statement that the second score was taken on items the loop had not seen.}
+
+\solution{ex:01-4}{An arm that spends more samples has more chances to get a higher score, so the difference may be buying the result with budget. \code{compare_matched} in \code{code/harness.py} refuses the comparison; the fix is to give both arms the same sample budget and compare the paired difference with its interval.}
+
+\solution{ex:01-5}{logit(0.20) = -1.386; adding 0.35 gives -1.036, and 1/(1+exp(1.036)) is about 0.26. From 0.50: logit(0.50)=0, plus 0.35 gives about 0.59. The same effect is worth about six percentage points from a low baseline and about nine from a high one.}
+
+\solution{ex:01-6}{Any answer that says why the score does not feed back is correct --- for example a better tokeniser, a manually written prompt, or a fixed-dataset fine-tune. They lack the update step: nothing scores the output and folds the score back into what generates the next round.}
